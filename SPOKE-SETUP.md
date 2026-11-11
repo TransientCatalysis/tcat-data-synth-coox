@@ -129,7 +129,7 @@ A merged PR gets data into the repository; registering makes it findable. From a
 checkout of [`tcat-index`](https://github.com/TransientCatalysis/tcat-index):
 
 ```bash
-python scripts/register.py sample  ../my-spoke/samples/PSU-VOx-14.json
+python scripts/register.py sample  ../my-spoke/samples/VOx-14.json
 python scripts/register.py dataset ../my-spoke/manifests/prbs-run-014.json \
     --spoke my-spoke --site psu-rioux
 python scripts/check_index.py
