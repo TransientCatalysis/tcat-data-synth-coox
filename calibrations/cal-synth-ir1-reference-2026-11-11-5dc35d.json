@@ -1,0 +1,35 @@
+{
+  "calibration_id": "cal-synth-ir1-reference-2026-11-11-5dc35d",
+  "schema_version": "0.9.0",
+  "instrument": {
+    "model": "SIMULATED: transmission FTIR, one spectrum per second",
+    "identifier": "SYNTH-IR-1",
+    "site": "simulation"
+  },
+  "kind": "ir_reference",
+  "owner": "nobody: a simulated instrument",
+  "entries": [
+    {
+      "valid_from": "2026-11-11T00:00:00Z",
+      "channels": {
+        "reference_intensity": {
+          "sensitivity": 1.0,
+          "units": "1",
+          "notes": "Not a coefficient: the absorbance is -log10 of the ratio to the reference spectrum itself. A unit sensitivity fills the field the schema requires of every entry."
+        }
+      },
+      "determined_from": [],
+      "notes": "INVENTED. The reference single-beam spectrum of the simulated spectrometer: a smooth curve, the same for both runs, with no noise."
+    }
+  ],
+  "access_status": "public",
+  "license": "CC-BY-4.0",
+  "notes": "SYNTHETIC and INVENTED. No background was measured: this record names the reference spectrum scripts/make_synthetic.py generated the transient IR datasets against. The same spectrum is the reference_intensity array of each container; tcat-calibrate-ir checks that array against the checksum under extensions.reference_file before it ratios.",
+  "extensions": {
+    "reference_file": {
+      "path": "calibrations/synth-ir1-reference.csv",
+      "sha256": "e543543a53a0151291aed2e98a10ff984cae0f55b6b09d1f4dbdfa379cf3d94c",
+      "layout": "header wavenumber_cm-1,single_beam_intensity; both printed to five decimals"
+    }
+  }
+}

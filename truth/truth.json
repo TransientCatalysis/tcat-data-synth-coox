@@ -167,5 +167,49 @@
       "ms_sensitivity": "cal-synth-ms1-sensitivity-2026-11-11-63da5c",
       "ms_fragmentation": "cal-synth-ms1-fragmentation-2026-11-11-2f667c"
     }
+  },
+  "infrared": {
+    "what": "INVENTED. What the transient IR datasets (canonical/*-ir.zarr.zip) were generated with. No sample and no spectrometer is described.",
+    "datasets": [
+      "synth-coox-450k-a-ir",
+      "synth-coox-450k-b-ir"
+    ],
+    "frame_period_s": 1.0,
+    "lead_in_frames": 24,
+    "frame_time": "time_s = (frame - lead_in_frames) x frame_period_s; coverage is zero before t = 0 and the simulated CO* coverage at that instant after",
+    "wavenumbers_cm1": {
+      "first": 2190.0,
+      "last": 1950.0,
+      "step": 2.0
+    },
+    "band": {
+      "species": "CO*",
+      "centre_cm1": 2072.0,
+      "fwhm_cm1": 24.0,
+      "profile": "pseudo_voigt",
+      "eta": 0.5,
+      "area_per_monolayer_cm1": 2.0,
+      "area": "area_per_monolayer_cm1 x coverage; centre and width do not move"
+    },
+    "baseline": {
+      "form": "offset + tilt x u + bowl x u^2, u = (nu - pivot) / scale; offset and tilt grow linearly from the first frame to the last",
+      "pivot_cm1": 2070.0,
+      "scale_cm1": 120.0,
+      "offset_start": 0.004,
+      "offset_growth": 0.006,
+      "tilt_growth": 0.003,
+      "bowl": 0.002
+    },
+    "reference": {
+      "form": "a + b cos(pi (nu - nu0) / span), no noise",
+      "a": 0.62,
+      "b": 0.1,
+      "nu0_cm1": 2070.0,
+      "span_cm1": 400.0
+    },
+    "sigma_intensity": 0.0002,
+    "printed_decimals": 5,
+    "noise_seed": 20261113,
+    "reference_calibration": "cal-synth-ir1-reference-2026-11-11-5dc35d"
   }
 }

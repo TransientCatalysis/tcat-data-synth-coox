@@ -5,6 +5,9 @@
 *.md text
 *.yml text
 
+# A spectral container is one ZIP file: binary, never line-normalised.
+*.zarr.zip binary
+
 # LFS candidates. NOT enabled by default -- turning on LFS is a decision with a
 # quota attached, and it should be made deliberately rather than inherited from a
 # template.

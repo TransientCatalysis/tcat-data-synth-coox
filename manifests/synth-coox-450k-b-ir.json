@@ -1,0 +1,153 @@
+{
+  "schema_version": "0.9.0",
+  "dataset_id": "synth-coox-450k-b-ir",
+  "batch_id": "SYNTH-LH3-batch1",
+  "lineage_id": "synth-coox-450k",
+  "layer": "canonical",
+  "status": "ok",
+  "autonomy_level": "A2",
+  "measurement_type": "ir_transient",
+  "sample_id": "SYNTH-LH3",
+  "instrument": {
+    "model": "SIMULATED: transmission FTIR, one spectrum per second",
+    "identifier": "SYNTH-IR-1",
+    "site": "simulation"
+  },
+  "channels": {
+    "values": {
+      "units": "1",
+      "quantity": "single_beam_intensity",
+      "uncertainty": {
+        "kind": "constant_sigma",
+        "value": 0.0002,
+        "noise_model": {
+          "family": "gaussian_homoscedastic",
+          "notes": "Simulated: independent Gaussian noise of exactly this sigma was added to every intensity, which was then rounded to five decimals."
+        }
+      },
+      "notes": "SYNTHETIC single-beam spectra, one per frame. 2-D array [frame, wavenumber_cm-1], shape [276, 121]."
+    },
+    "wavenumber_cm-1": {
+      "units": "cm-1",
+      "quantity": "wavenumber",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "exact"
+        }
+      },
+      "notes": "The axis of the values array, in the export's order."
+    },
+    "frame": {
+      "units": "1",
+      "quantity": "frame_index",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "exact"
+        }
+      },
+      "notes": "Acquisition order. The export carries no timestamps; the frame period is instrument metadata."
+    },
+    "reference_intensity": {
+      "units": "1",
+      "quantity": "single_beam_intensity",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "exact",
+          "notes": "Simulated: the reference carries no noise, only the rounding to five decimals."
+        }
+      },
+      "notes": "The export's column 1: the reference (background) single-beam spectrum, kept as exported. Ratioing against it is a sensor model applied by tcat-calibrate-ir, citing an ir_reference calibration."
+    }
+  },
+  "files": [
+    {
+      "sha256": "6a357f67d0eb0accb3d9dbeb5d6abf2985cb6ac6dc4b27dc8b1bea72d2468029",
+      "size_bytes": 100669,
+      "format": "zarr",
+      "path": "canonical/synth-coox-450k-b-ir.zarr.zip",
+      "media_type": "application/zip",
+      "shape": [
+        276,
+        121
+      ]
+    }
+  ],
+  "protocol": {
+    "protocol": "prbs",
+    "parameters": {
+      "species": "CO",
+      "low_mol_frac": 0.01,
+      "high_mol_frac": 0.03,
+      "mixing_tau_s": 1.0,
+      "waveform": {
+        "form": "lfsr",
+        "register_length": 6,
+        "taps": [
+          6,
+          5
+        ],
+        "seed": 5,
+        "bit_period_s": 4.0,
+        "n_bits": 63
+      }
+    },
+    "base_conditions": {
+      "temperature_K": 450.0,
+      "pressure_kPa": 101.325,
+      "total_flow_sccm": 100.0,
+      "carrier": "He",
+      "feed_mol_frac": {
+        "O2": 0.1
+      },
+      "catalyst_mass_g": 0.005
+    },
+    "time_base": {
+      "dt_s": 0.05,
+      "n_samples": 5040,
+      "t0_absent_reason": "Simulated: there is no wall clock."
+    },
+    "notes": "SYNTHETIC. One full period of a maximal-length LFSR; register length, taps and seed regenerate the waveform exactly."
+  },
+  "time_base": {
+    "dt_s": 1.0,
+    "n_samples": 276,
+    "t0_absent_reason": "Simulated: there is no wall clock."
+  },
+  "reaction_system": "CO oxidation",
+  "catalyst_family": "synthetic",
+  "access_status": "public",
+  "license": "CC-BY-4.0",
+  "provenance": {
+    "artifact_id": "raw-synth-coox-450k-b-ir-2026-11-11-de6de9",
+    "tool": {
+      "name": "make_synthetic.py",
+      "version": "0.1.0",
+      "git_sha": "unknown",
+      "conforming": false
+    },
+    "inputs": [],
+    "parameters": {
+      "generator": "scripts/make_synthetic.py",
+      "noise_seed": [
+        20261113,
+        1
+      ]
+    },
+    "data_schema_version": "0.9.0",
+    "autonomy_level": "A2",
+    "durability": "durable",
+    "created_at": "2026-11-11T00:00:00Z",
+    "notes": "Written by this spoke's generator script from a simulation, not by a conforming tool and not by an instrument."
+  },
+  "notes": "SYNTHETIC, not a measurement, and the spectrometer is INVENTED. Transient IR of the run synth-coox-450k-b: one single-beam spectrum per second in which one band of adsorbed CO has an integrated area proportional to the simulated CO* coverage, on a drifting baseline, with Gaussian noise. The band, the baseline, the reference spectrum and the noise are in truth/truth.json under infrared; the coverage and band area of every frame are in truth/ir-frames/synth-coox-450k-b-ir.csv. The first 24 frames precede t = 0, with a clean surface; frame time is (frame - lead_in_frames) x frame_period_s, both attributes of the container. There is no instrument export behind the container: it is written directly in the layout tcat-spectra reads. Ingest it with tcat-ingest --param converter=ir-spectra.",
+  "extensions": {
+    "ir": {
+      "frame_period_s": 1.0,
+      "lead_in_frames": 24,
+      "truth": "truth/ir-frames/synth-coox-450k-b-ir.csv"
+    }
+  }
+}

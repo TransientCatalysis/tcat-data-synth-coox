@@ -17,9 +17,13 @@ experimental data. The worked analysis is in
 | `manifests/synth-coox-<T>k-<a\|b>-ms-raw.json` | Six more dataset records, `layer: raw`: the same runs as a mass spectrometer would count them |
 | `raw/ms/*.csv` | Count rates of five masses (He, CO, O2, Ar, CO2) in counts/s, with counting noise |
 | `calibrations/cal-synth-ms1-*.json` | The sensitivity and cracking records that turn those counts back into mole fractions |
+| `manifests/synth-coox-450k-<a\|b>-ir.json` | Two more dataset records, `measurement_type: ir_transient`: the 450 K runs as transient IR |
+| `canonical/*-ir.zarr.zip` | Single-beam spectra, frames × wavenumbers, with the reference spectrum, in the container `tcat-spectra` reads |
+| `calibrations/cal-synth-ir1-reference-*.json`, `synth-ir1-reference.csv` | The reference-spectrum record that defines the absorbance, and the spectrum it cites by checksum |
 | `samples/SYNTH-LH3.json` | The model catalyst the runs share |
 | `truth/truth.json` | The energies, the constants at each temperature, the scale and the noise that produced the data, and the invented instrument |
 | `truth/trajectories/*.csv` | Per run, the noise-free outlet CO2 fraction and the coverages of CO* and O* |
+| `truth/ir-frames/*.csv` | Per IR frame, its time, the CO* coverage and the band area the spectra were generated with |
 | `truth/model-spec-co-ox-3step-lh.json` | The mechanism as a `model-spec` |
 | `scripts/make_synthetic.py` | The generator. `--check` fails if a committed file would change |
 
@@ -96,6 +100,41 @@ times what Poisson statistics predict. One systematic is exact and known: the cl
 sums the raw m/z 44 rate, so every fraction is low by a factor of at most 1 + 2e-5. The
 worked check is notebook 3 of the campaign.
 
+## The transient IR layer
+
+The two runs at 450 K are also written as transient infrared spectra, so that
+`tcat-calibrate-ir` and `tcat-peaks-ir` have something to work on and their output can be
+checked. One spectrum per second; one band of adsorbed CO whose integrated area is a
+constant times the CO* coverage of the same integration; a baseline that drifts; Gaussian
+noise. The 24 frames before t = 0 show the clean surface.
+
+**The sample's spectrum and the spectrometer are invented.** None of these numbers was
+measured, and none is taken from a real catalyst or instrument:
+
+| Invented constant | Value |
+|---|---|
+| Band centre, width (FWHM) | 2072 cm⁻¹, 24 cm⁻¹; neither moves with coverage |
+| Band shape | pseudo-Voigt, half Gaussian and half Lorentzian |
+| Band area at full coverage (the "extinction scale") | 2.0 cm⁻¹ of integrated absorbance |
+| Baseline | 0.004 rising to 0.010 absorbance, a tilt growing to 0.003 and a bowl of 0.002 across 120 cm⁻¹ |
+| Reference single-beam spectrum | 0.62 + 0.10 cos(π (ν − 2070) / 400), no noise |
+| Noise | Gaussian, 2e-4 on the single-beam intensity, then rounding to five decimals |
+| Window and sampling | 2190 to 1950 cm⁻¹ in steps of 2 cm⁻¹; one frame per second, taken at the frame's instant |
+
+All of them are recorded in `truth/truth.json` under `infrared`, and each dataset record
+and the calibration record say they are invented.
+
+There is no instrument export behind the containers. A measured spoke converts one (the
+`ir-spectra` converter); here the generator writes the container directly, and compares
+it by content, not by bytes, when it checks.
+
+Run through the tools, the area of the band is proportional to the coverage it was
+generated from: the correlation over all frames is above 0.9998 for either run. The
+constant of proportionality depends on the baseline assumed in the band fit. With the
+default `rubberband` baseline it is 0.93 of the true scale, because a lower envelope
+removes the band's Lorentzian wings; with `joint-spline` it is 1.00. The worked check is
+notebook 4 of the campaign.
+
 ## What the data can and cannot determine
 
 This matters before fitting. CO adsorption is fast enough to stay at equilibrium and the
@@ -112,7 +151,8 @@ pip install "git+https://github.com/TransientCatalysis/tcat-data-standard.git"
 tcat-validate all .
 ```
 
-Regenerating needs the kinetics library and `tcat-fit` (see the campaign's `toolchain.txt`).
+Regenerating needs the kinetics library, `tcat-fit` and `tcat-spectra` with its `fit`
+extra (see the campaign's `toolchain.txt`).
 The script is the only writer of the data files, the records and `truth/`:
 
 ```bash
