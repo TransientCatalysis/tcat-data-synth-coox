@@ -3,7 +3,7 @@
   "dataset_id": "synth-coox-440k-a-ms-raw",
   "batch_id": "SYNTH-LH3-batch1",
   "lineage_id": "synth-coox-440k",
-  "layer": "raw",
+  "layer": "canonical",
   "status": "ok",
   "autonomy_level": "A2",
   "measurement_type": "prbs_kinetics",
@@ -161,7 +161,7 @@
       "sha256": "67983aa976f1c5c8351fe50b231736783a10bc33376c2d6a2f6c0f1f3b5332d3",
       "size_bytes": 175562,
       "format": "csv",
-      "path": "raw/ms/synth-coox-440k-a-ms-raw.csv",
+      "path": "canonical/synth-coox-440k-a-ms-raw.csv",
       "rows": 2520,
       "media_type": "text/csv"
     }
@@ -212,27 +212,6 @@
   "catalyst_family": "synthetic",
   "access_status": "public",
   "license": "CC-BY-4.0",
-  "provenance": {
-    "artifact_id": "raw-synth-coox-440k-a-ms-raw-2026-11-11-aaa3dd",
-    "tool": {
-      "name": "make_synthetic.py",
-      "version": "0.1.0",
-      "git_sha": "unknown",
-      "conforming": false
-    },
-    "inputs": [],
-    "parameters": {
-      "generator": "scripts/make_synthetic.py",
-      "noise_seed": [
-        20261112,
-        0
-      ]
-    },
-    "data_schema_version": "0.9.0",
-    "autonomy_level": "A2",
-    "durability": "durable",
-    "created_at": "2026-11-11T00:00:00Z",
-    "notes": "Written by this spoke's generator script from a simulation, not by a conforming tool and not by an instrument."
-  },
-  "notes": "SYNTHETIC, not a measurement, and the instrument is INVENTED. Count rates a five-mass quadrupole would report for the run synth-coox-440k-a: the exact simulated mole fractions (feed CO and O2, outlet CO2, helium the balance) pushed forward through the sensor model ms-relative-closure with the response factors and cracking fractions of the two records under calibrations/, a gain that drifts sinusoidally, and Poisson noise on the counts of each dwell. Every constant is in truth/truth.json under mass_spectrometer. This is not the source of canonical/synth-coox-440k-a.csv, whose CO2 channel carries Gaussian noise drawn separately; both come from one integration. Calibrate it with tcat-calibrate-ms and sensor_model=ms-relative-closure."
+  "provenance": "raw-synth-coox-440k-a-ms-raw-2026-11-11-aaa3dd",
+  "notes": "SYNTHETIC, not a measurement, and the instrument is INVENTED. Count rates a five-mass quadrupole would report for the run synth-coox-440k-a: the exact simulated mole fractions (feed CO and O2, outlet CO2, helium the balance) pushed forward through the sensor model ms-relative-closure with the response factors and cracking fractions of the two records under calibrations/, a gain that drifts sinusoidally, and Poisson noise on the counts of each dwell. Every constant is in truth/truth.json under mass_spectrometer. Raw counts in a tidy file with units and uncertainty per channel: the canonical layer, which holds raw quantities. This is not the source of canonical/synth-coox-440k-a.csv, whose CO2 channel carries Gaussian noise drawn separately; both come from one integration. Ingest it with tcat-ingest --converter csv and calibrate it with tcat-calibrate-ms and sensor_model=ms-relative-closure."
 }

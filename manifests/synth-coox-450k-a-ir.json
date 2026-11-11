@@ -120,29 +120,8 @@
   "catalyst_family": "synthetic",
   "access_status": "public",
   "license": "CC-BY-4.0",
-  "provenance": {
-    "artifact_id": "raw-synth-coox-450k-a-ir-2026-11-11-e4ead0",
-    "tool": {
-      "name": "make_synthetic.py",
-      "version": "0.1.0",
-      "git_sha": "unknown",
-      "conforming": false
-    },
-    "inputs": [],
-    "parameters": {
-      "generator": "scripts/make_synthetic.py",
-      "noise_seed": [
-        20261113,
-        0
-      ]
-    },
-    "data_schema_version": "0.9.0",
-    "autonomy_level": "A2",
-    "durability": "durable",
-    "created_at": "2026-11-11T00:00:00Z",
-    "notes": "Written by this spoke's generator script from a simulation, not by a conforming tool and not by an instrument."
-  },
-  "notes": "SYNTHETIC, not a measurement, and the spectrometer is INVENTED. Transient IR of the run synth-coox-450k-a: one single-beam spectrum per second in which one band of adsorbed CO has an integrated area proportional to the simulated CO* coverage, on a drifting baseline, with Gaussian noise. The band, the baseline, the reference spectrum and the noise are in truth/truth.json under infrared; the coverage and band area of every frame are in truth/ir-frames/synth-coox-450k-a-ir.csv. The first 24 frames precede t = 0, with a clean surface; frame time is (frame - lead_in_frames) x frame_period_s, both attributes of the container. There is no instrument export behind the container: it is written directly in the layout tcat-spectra reads. Ingest it with tcat-ingest --param converter=ir-spectra.",
+  "provenance": "raw-synth-coox-450k-a-ir-2026-11-11-e4ead0",
+  "notes": "SYNTHETIC, not a measurement, and the spectrometer is INVENTED. Transient IR of the run synth-coox-450k-a: one single-beam spectrum per second in which one band of adsorbed CO has an integrated area proportional to the simulated CO* coverage, on a drifting baseline, with Gaussian noise. The band, the baseline, the reference spectrum and the noise are in truth/truth.json under infrared; the coverage and band area of every frame are in truth/ir-frames/synth-coox-450k-a-ir.csv. The first 24 frames precede t = 0, with a clean surface; frame time is (frame - lead_in_frames) x frame_period_s, both attributes of the container. There is no instrument export behind the container: it is written directly in the layout tcat-spectra reads. Ingest it with tcat-ingest --converter ir-spectra.",
   "extensions": {
     "ir": {
       "frame_period_s": 1.0,

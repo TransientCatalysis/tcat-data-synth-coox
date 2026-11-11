@@ -143,7 +143,7 @@
     ]
   },
   "mass_spectrometer": {
-    "what": "INVENTED. The forward model the raw layer (raw/ms/) was generated with; the calibration records under calibrations/ carry the same numbers. No instrument is described.",
+    "what": "INVENTED. The forward model the raw counts (canonical/*-ms-raw.csv) were generated with; the calibration records under calibrations/ carry the same numbers. No instrument is described.",
     "sensor_model": "ms-relative-closure",
     "relative_response": {
       "He": 0.5,

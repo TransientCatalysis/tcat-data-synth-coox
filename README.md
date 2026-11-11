@@ -14,8 +14,8 @@ experimental data. The worked analysis is in
 |---|---|
 | `manifests/synth-coox-<T>k-<a\|b>.json` | Six dataset records: 440, 450 and 460 K, two PRBS runs each |
 | `canonical/*.csv` | The traces: CO and O2 feed (exact) and outlet CO2 (with noise), in mole fractions |
-| `manifests/synth-coox-<T>k-<a\|b>-ms-raw.json` | Six more dataset records, `layer: raw`: the same runs as a mass spectrometer would count them |
-| `raw/ms/*.csv` | Count rates of five masses (He, CO, O2, Ar, CO2) in counts/s, with counting noise |
+| `manifests/synth-coox-<T>k-<a\|b>-ms-raw.json` | Six more dataset records: the same runs as a mass spectrometer would count them |
+| `canonical/*-ms-raw.csv` | Count rates of five masses (He, CO, O2, Ar, CO2) in counts/s, with counting noise |
 | `calibrations/cal-synth-ms1-*.json` | The sensitivity and cracking records that turn those counts back into mole fractions |
 | `manifests/synth-coox-450k-<a\|b>-ir.json` | Two more dataset records, `measurement_type: ir_transient`: the 450 K runs as transient IR |
 | `canonical/*-ir.zarr.zip` | Single-beam spectra, frames × wavenumbers, with the reference spectrum, in the container `tcat-spectra` reads |
@@ -57,12 +57,19 @@ That paper has no PRBS experiment; the conditions here were chosen for this spok
 - Peak CO conversion is 1.4%, 3.0% and 6.5%. The generator refuses any run above 10%,
   because the reactor model does not deplete the gas.
 
-## The raw mass-spectrometer layer
+## The raw mass-spectrometer counts
 
 Each run is also written as the count rates a five-mass quadrupole would report, so that
 `tcat-calibrate-ms` has something to calibrate and its output can be checked. The exact
 simulated fractions (feed CO and O2, outlet CO2, helium the balance) are pushed forward
 through the sensor model `ms-relative-closure` and Poisson counts are drawn.
+
+These records are `layer: canonical`, and the files sit in `canonical/`. "Raw" describes the
+quantity, not the layer: the data standard's layers name the state of the container, and a
+tidy file with units and uncertainty declared per channel is canonical whatever it holds. Raw
+quantities are what the canonical layer is for, and it is the layer `tcat-ingest` emits and
+`tcat-calibrate-ms` consumes (both refuse a `layer: raw` record). A raw-layer record would
+describe an instrument file as produced, and no instrument produced anything here.
 
 That sensor model was chosen for two reasons. Helium is already the carrier here and is
 the model's internal standard. And it needs no analyser pressure, which a simulation
@@ -78,19 +85,19 @@ oxygen channel by one.
 | CO-tracking background on m/z 44 (`CO->CO2`) | 0.001 | the `ms_fragmentation` record and `truth.json` |
 | Gain | 2e8 counts/s per unit of response × fraction | `truth.json` |
 | Gain drift | ±5%, sinusoidal, 90 s period | `truth.json` |
-| Dwell per mass | 10 ms (five masses in one 50 ms scan) | `truth.json` and each raw channel's noise model |
+| Dwell per mass | 10 ms (five masses in one 50 ms scan) | `truth.json` and each count channel's noise model |
 
 - The gain is far higher than a pulse-counting detector sustains. It was set so that the
-  counting noise on CO2 is close to the Gaussian noise of the mole-fraction layer.
+  counting noise on CO2 is close to the Gaussian noise of the mole-fraction files.
 - The gain drift is there to show what an internal standard is for: it cancels.
 - No argon is fed. The sensor model sums over an argon channel, so one is carried and
   reads zero.
 - All five masses of a scan carry the same time stamp. A real quadrupole visits them in
   turn; that stagger is not simulated.
-- The spectrometer sees what the mole-fraction layer records: the feed CO and O2 and the
+- The spectrometer sees what the mole-fraction files record: the feed CO and O2 and the
   outlet CO2. The reactor model does not deplete the gas.
 
-The mole-fraction files under `canonical/` are **not** the calibration of this layer. Both
+The mole-fraction files under `canonical/` are **not** the calibration of these counts. Both
 come from one integration, with noise drawn separately: Gaussian on CO2 there, Poisson on
 every mass here.
 
@@ -100,7 +107,7 @@ times what Poisson statistics predict. One systematic is exact and known: the cl
 sums the raw m/z 44 rate, so every fraction is low by a factor of at most 1 + 2e-5. The
 worked check is notebook 3 of the campaign.
 
-## The transient IR layer
+## The transient IR spectra
 
 The two runs at 450 K are also written as transient infrared spectra, so that
 `tcat-calibrate-ir` and `tcat-peaks-ir` have something to work on and their output can be
@@ -124,14 +131,15 @@ measured, and none is taken from a real catalyst or instrument:
 All of them are recorded in `truth/truth.json` under `infrared`, and each dataset record
 and the calibration record say they are invented.
 
-There is no instrument export behind the containers. A measured spoke converts one (the
-`ir-spectra` converter); here the generator writes the container directly, and compares
-it by content, not by bytes, when it checks.
+There is no instrument export behind the containers. A measured spoke converts one into
+this container; here the generator writes the container directly, and compares it by
+content, not by bytes, when it checks. `tcat-ingest --converter ir-spectra` then checks the
+container's structure against the dataset record and copies it into a store.
 
 Run through the tools, the area of the band is proportional to the coverage it was
 generated from: the correlation over all frames is above 0.9998 for either run. The
 constant of proportionality depends on the baseline assumed in the band fit. With the
-default `rubberband` baseline it is 0.93 of the true scale, because a lower envelope
+default `rubberband` baseline it is 0.92 of the true scale, because a lower envelope
 removes the band's Lorentzian wings; with `joint-spline` it is 1.00. The worked check is
 notebook 4 of the campaign.
 

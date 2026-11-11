@@ -4,7 +4,7 @@
     python scripts/make_synthetic.py            # rewrite every generated file
     python scripts/make_synthetic.py --check    # fail if a committed file would change
 
-Everything under `canonical/`, `raw/ms/`, `calibrations/`, `manifests/`, `samples/` and
+Everything under `canonical/`, `calibrations/`, `manifests/`, `samples/` and
 `truth/` is written here and nowhere else, so the bytes, their checksums and the constants
 that produced them cannot drift apart. Edit this script, never its outputs.
 
@@ -21,11 +21,17 @@ two levels on a maximal-length shift-register sequence, oxygen in excess. The re
 model does not deplete the gas, so the conditions are picked to keep conversion low and
 the script refuses to write a run whose peak CO conversion exceeds `MAX_CONVERSION`.
 
-THE MASS SPECTROMETER is invented. Each run is also written as a RAW layer: the count
+THE MASS SPECTROMETER is invented. Each run is also written as RAW COUNTS: the count
 rates a five-mass quadrupole would report, made by pushing the exact simulated mole
 fractions forward through the sensor model `ms-relative-closure` (helium the internal
 standard) and drawing Poisson counts. Its response factors, cracking fractions, gain,
 drift and dwell time are round numbers chosen here; none describes an instrument.
+
+The counts are a CANONICAL-layer dataset, like the spectra below. The data standard's
+layers name the state of the container, not of the quantity: a tidy file with units and
+uncertainty declared per channel is canonical whatever it holds, and raw quantities --
+counts, single-beam intensities -- are exactly what the canonical layer is for. A raw-layer
+record describes an instrument file as produced, and no instrument produced anything here.
 
 THE INFRARED SPECTROMETER is invented too. The two runs at `IR_TEMPERATURE_K` are also
 written as transient IR: single-beam spectra, one per second, in which one band of
@@ -216,22 +222,17 @@ def channels() -> dict:
     return out
 
 
-def generator_provenance(name: str, parameters: dict) -> dict:
-    """An inline provenance record for a dataset this script wrote. Not a tool run."""
-    return {
-        "artifact_id": make_artifact_id(tool="raw", name=name, when=WHEN, tool_version="0",
-                                        inputs=[], parameters=parameters),
-        "tool": {"name": "make_synthetic.py", "version": "0.1.0", "git_sha": "unknown",
-                 "conforming": False},
-        "inputs": [],
-        "parameters": parameters,
-        "data_schema_version": SCHEMA,
-        "autonomy_level": "A2",
-        "durability": "durable",
-        "created_at": f"{WHEN}T00:00:00Z",
-        "notes": "Written by this spoke's generator script from a simulation, not by a "
-                 "conforming tool and not by an instrument.",
-    }
+def generator_id(name: str, parameters: dict) -> str:
+    """The `provenance` of a dataset this script wrote: a bare artifact id.
+
+    The data standard accepts the record inline or as the id of a record, "so that a
+    hand-authored dataset does not have to invent a tool run", and its template says a
+    dataset with no tool run to record gives the bare id, made exactly this way. No
+    conforming tool ran here and no instrument did; what produced the bytes is this
+    script, named in the hashed parameters and in each record's notes.
+    """
+    return make_artifact_id(tool="raw", name=name, when=WHEN, tool_version="0",
+                            inputs=[], parameters=parameters)
 
 
 def ms_expected_rates(x: dict[str, np.ndarray], times: np.ndarray) -> dict[str, np.ndarray]:
@@ -283,9 +284,12 @@ def ms_channels() -> dict:
 
 
 def ms_calibrations() -> tuple[dict, dict]:
-    """The two calibration records the raw layer is inverted with. INVENTED numbers."""
+    """The two calibration records the raw counts are inverted with. INVENTED numbers."""
     instrument = {"model": "SIMULATED: five-mass quadrupole, pulse counting",
                   "identifier": MS_INSTRUMENT, "site": "simulation"}
+    # Worded as first written ("the raw layer" means the raw counts): these records are
+    # deposited in a store under their calibration_id, which does not cover their notes,
+    # so the bytes of a record that keeps its id are left alone.
     invented = ("SYNTHETIC and INVENTED. No instrument was calibrated: these are the "
                 "numbers scripts/make_synthetic.py generated the raw layer with, so "
                 "applying them recovers the simulated mole fractions.")
@@ -492,8 +496,8 @@ def build() -> dict[Path, str | SpectralArrays]:
                 "theta_" + a.rstrip("*").lower() for a in mech.adsorbates],
         },
         "mass_spectrometer": {
-            "what": "INVENTED. The forward model the raw layer (raw/ms/) was generated "
-                    "with; the calibration records under calibrations/ carry the same "
+            "what": "INVENTED. The forward model the raw counts (canonical/*-ms-raw.csv) "
+                    "were generated with; the calibration records under calibrations/ carry the same "
                     "numbers. No instrument is described.",
             "sensor_model": "ms-relative-closure",
             "relative_response": {species: a for _p, species, _mz, a in MS_CHANNELS},
@@ -589,11 +593,11 @@ def build() -> dict[Path, str | SpectralArrays]:
                              + ",".join(f"{float(v):.10g}" for v in theta[i]))
             files[Path("truth") / "trajectories" / f"{dataset_id}.csv"] = "\n".join(lines) + "\n"
 
-            # -- the raw layer: the same trajectory as a mass spectrometer would count it --
-            # The spectrometer sees what the canonical layer records: the feed CO and O2
+            # -- raw counts: the same trajectory as a mass spectrometer would count it -----
+            # The spectrometer sees what the mole-fraction file records: the feed CO and O2
             # (the gradientless reactor does not deplete them), the outlet CO2, and helium
             # as the balance. Its noise is drawn from its own generator, one per run, so
-            # the canonical layer's Gaussian draws above are untouched.
+            # the mole-fraction file's Gaussian draws above are untouched.
             x = {"co": np.asarray(y[:, gas["CO"]], dtype=float),
                  "o2": np.asarray(y[:, gas["O2"]], dtype=float),
                  "co2": clean, "ar": np.zeros(n_grid)}
@@ -610,14 +614,17 @@ def build() -> dict[Path, str | SpectralArrays]:
             for i in range(n_grid):
                 t = f"{times[i]:.3f}"
                 lines.append(",".join(f"{t},{int(counts[p][i]) * per_dwell}" for p in prefixes))
-            raw_rel = Path("raw") / "ms" / f"{raw_id}.csv"
+            raw_rel = Path("canonical") / f"{raw_id}.csv"
             files[raw_rel] = "\n".join(lines) + "\n"
             files[Path("manifests") / f"{raw_id}.json"] = json.dumps({
                 "schema_version": SCHEMA,
                 "dataset_id": raw_id,
                 "batch_id": BATCH_ID,
                 "lineage_id": f"synth-coox-{temperature:.0f}k",
-                "layer": "raw",
+                # Canonical, not raw: a tidy file with units and uncertainty per channel.
+                # It holds raw QUANTITIES, which is what the canonical layer is for, and it
+                # is what tcat-ingest emits and tcat-calibrate-ms consumes.
+                "layer": "canonical",
                 "status": "ok",
                 "autonomy_level": "A2",
                 "measurement_type": "prbs_kinetics",
@@ -633,10 +640,7 @@ def build() -> dict[Path, str | SpectralArrays]:
                 "catalyst_family": "synthetic",
                 "access_status": "public",
                 "license": "CC-BY-4.0",
-                # An inline record, not the bare id the canonical datasets carry:
-                # tcat-calibrate-ms builds the derived dataset's provenance by extending
-                # its input's, and needs a record there to extend.
-                "provenance": generator_provenance(
+                "provenance": generator_id(
                     raw_id, {"generator": "scripts/make_synthetic.py",
                              "noise_seed": [MS_NOISE_SEED, run_index - 1]}),
                 "notes": "SYNTHETIC, not a measurement, and the instrument is INVENTED. Count "
@@ -647,9 +651,12 @@ def build() -> dict[Path, str | SpectralArrays]:
                          "fractions of the two records under calibrations/, a gain that "
                          "drifts sinusoidally, and Poisson noise on the counts of each dwell. "
                          "Every constant is in truth/truth.json under mass_spectrometer. "
+                         "Raw counts in a tidy file with units and uncertainty per channel: "
+                         "the canonical layer, which holds raw quantities. "
                          f"This is not the source of canonical/{dataset_id}.csv, whose "
                          "CO2 channel carries Gaussian noise drawn separately; both come "
-                         "from one integration. Calibrate it with tcat-calibrate-ms and "
+                         "from one integration. Ingest it with tcat-ingest --converter csv "
+                         "and calibrate it with tcat-calibrate-ms and "
                          "sensor_model=ms-relative-closure.",
             }, indent=2) + "\n"
 
@@ -708,7 +715,7 @@ def build() -> dict[Path, str | SpectralArrays]:
                     "catalyst_family": "synthetic",
                     "access_status": "public",
                     "license": "CC-BY-4.0",
-                    "provenance": generator_provenance(
+                    "provenance": generator_id(
                         ir_id, {"generator": "scripts/make_synthetic.py", "noise_seed": seed_ir}),
                     "notes": "SYNTHETIC, not a measurement, and the spectrometer is INVENTED. "
                              f"Transient IR of the run {dataset_id}: one single-beam spectrum per "
@@ -721,8 +728,8 @@ def build() -> dict[Path, str | SpectralArrays]:
                              "surface; frame time is (frame - lead_in_frames) x frame_period_s, "
                              "both attributes of the container. There is no instrument export "
                              "behind the container: it is written directly in the layout "
-                             "tcat-spectra reads. Ingest it with tcat-ingest --param "
-                             "converter=ir-spectra.",
+                             "tcat-spectra reads. Ingest it with tcat-ingest --converter "
+                             "ir-spectra.",
                     "extensions": {"ir": {"frame_period_s": IR_FRAME_PERIOD_S,
                                           "lead_in_frames": IR_LEAD_IN_FRAMES,
                                           "truth": f"truth/ir-frames/{ir_id}.csv"}},
@@ -749,10 +756,9 @@ def build() -> dict[Path, str | SpectralArrays]:
                 "catalyst_family": "synthetic",
                 "access_status": "public",
                 "license": "CC-BY-4.0",
-                "provenance": make_artifact_id(
-                    tool="raw", name=dataset_id, when=WHEN, tool_version="0", inputs=[],
-                    parameters={"generator": "scripts/make_synthetic.py",
-                                "noise_seed": NOISE_SEED}),
+                "provenance": generator_id(
+                    dataset_id, {"generator": "scripts/make_synthetic.py",
+                                 "noise_seed": NOISE_SEED}),
                 "notes": "SYNTHETIC, not a measurement. Simulated by scripts/make_synthetic.py "
                          "from the constants in truth/truth.json, with Gaussian noise on the "
                          "CO2 channel only; the CO and O2 channels are the exact forcing. The "
