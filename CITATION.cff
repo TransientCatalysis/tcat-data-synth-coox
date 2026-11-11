@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this dataset, please cite it as below."
+title: "Synthetic PRBS CO-oxidation data, simulated from a known three-step microkinetic model -- transient kinetics spoke"
+abstract: >-
+  Synthetic PRBS CO-oxidation data, simulated from a known three-step microkinetic model. Replace this with what was measured, on what system, by what method.
+type: dataset
+version: 0.1.0
+date-released: "2026-11-11"
+license: CC-BY-4.0
+repository-code: "https://github.com/TransientCatalysis/tcat-data-synth-coox"
+keywords:
+  - catalysis
+  - transient kinetics
+authors:
+  - family-names: Medford
+    given-names: A. J.
+    affiliation: Georgia Institute of Technology
+    orcid: "https://orcid.org/0000-0001-8311-9581"
+references:
+  - type: software
+    title: "tcat-data-standard"
+    version: "0.9.0"
+    repository-code: "https://github.com/TransientCatalysis/tcat-data-standard"
+    notes: "The schema this spoke's data validates against."

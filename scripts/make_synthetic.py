@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+"""Simulate the PRBS CO-oxidation datasets of this spoke from a known model.
+
+    python scripts/make_synthetic.py            # rewrite every generated file
+    python scripts/make_synthetic.py --check    # fail if a committed file would change
+
+Everything under `canonical/`, `manifests/`, `samples/` and `truth/` is written here and
+nowhere else, so the bytes, their checksums and the constants that produced them cannot
+drift apart. Edit this script, never its outputs.
+
+THE MODEL is the three-step Langmuir-Hinshelwood CO oxidation used as a synthetic
+benchmark in Gusmao, Yu and Medford, "Parameter identifiability in inverse microkinetic
+modeling: a synthetic multimodal benchmark" (in preparation): activation energies and
+reaction energies in eV, an Eyring prefactor kB T / h on every step, reverse constants
+from detailed balance. The energies are that paper's; nothing here was fitted to a
+measurement.
+
+THE EXPERIMENT is ours. That paper has no PRBS run, so the forcing, the feed and the
+temperatures were chosen here: a differential (gradientless) reactor, CO switched between
+two levels on a maximal-length shift-register sequence, oxygen in excess. The reactor
+model does not deplete the gas, so the conditions are picked to keep conversion low and
+the script refuses to write a run whose peak CO conversion exceeds `MAX_CONVERSION`.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+from tcat_data import ManifestEntry, make_artifact_id
+from tcat_fit.fit import physical_log10_scale
+from tcat_kinetics import integrate, mechanism, waveform
+
+ROOT = Path(__file__).resolve().parent.parent
+SCHEMA = (ROOT / ".standard-version").read_text().strip()
+WHEN = "2026-11-11"
+
+KB_EV = 8.617333262e-5          # eV / K
+H_EV = 4.135667696e-15          # eV s
+
+# --- the truth ------------------------------------------------------------------
+STEPS = [
+    ("CO + * -> CO*", "R1 CO adsorption", 0.0, -0.223),
+    ("O2 + 2 * -> 2 O*", "R2 dissociative O2 adsorption", 0.981, -1.288),
+    ("CO* + O* -> CO2 + 2 *", "R3 surface reaction, CO2 leaves directly", 0.75, -1.576),
+]
+CONSTANTS = ["k1", "k_1", "k2", "k_2", "k3", "k_3"]
+
+# --- the experiment ---------------------------------------------------------------
+DT = 0.05
+TEMPERATURES_K = (440.0, 450.0, 460.0)
+RUNS = (                         # (label, register seed, bit period in s)
+    ("a", 1, 2.0),
+    ("b", 5, 4.0),
+)
+REGISTER = 6                     # 63 bits per period
+CO_LOW, CO_HIGH = 0.010, 0.030
+O2_FEED = 0.10
+MIXING_TAU_S = 1.0               # first-order smoothing of each switch
+CATALYST_MASS_G = 0.005
+SITE_DENSITY_UMOL_PER_G = 4.0
+TOTAL_FLOW_SCCM = 100.0
+SIGMA_CO2 = 5.0e-6               # mole fraction, constant
+NOISE_SEED = 20261111
+MAX_CONVERSION = 0.10
+
+SAMPLE_ID = "SYNTH-LH3"
+BATCH_ID = "SYNTH-LH3-batch1"
+
+
+def log10_constants(temperature_K: float) -> np.ndarray:
+    """log10 of (k1, k_1, k2, k_2, k3, k_3) at one temperature, per site, mole-fraction basis."""
+    out = []
+    for _eq, _name, ea, de in STEPS:
+        ln_kf = np.log(KB_EV * temperature_K / H_EV) - ea / (KB_EV * temperature_K)
+        out += [ln_kf, ln_kf + de / (KB_EV * temperature_K)]
+    return np.asarray(out) / np.log(10.0)
+
+
+def model_spec() -> dict:
+    """The mechanism as a model-spec. Structure and bounds only: a spec is a hypothesis."""
+    return {
+        "schema_version": SCHEMA,
+        "spec_id": "co-ox-3step-lh",
+        "family": "microkinetic",
+        "name": "CO oxidation, three-step Langmuir-Hinshelwood, fully reversible",
+        "description": "Molecular CO adsorption, dissociative O2 adsorption on two sites, and a "
+                       "surface reaction that releases CO2 directly. Six rate constants.",
+        "parameter_transform": "log10",
+        "mechanism": {
+            "sites": [{"name": "*", "density": 1.0}],
+            "gas": [{"name": "CO"}, {"name": "O2"}, {"name": "CO2"}],
+            "adsorbates": [
+                {"name": "CO*", "site": "*", "composition": {"C": 1, "O": 1}},
+                {"name": "O*", "site": "*", "composition": {"O": 1}},
+            ],
+            "steps": [{"equation": eq, "name": name, "reversible": True}
+                      for eq, name, _ea, _de in STEPS],
+            "activity_basis": "mole_fraction",
+            "gas_constant_J_per_mol_K": 8.314,
+        },
+        "free_parameters": [
+            {"name": n, "units": "log10(1/s)" if "_" in n or n == "k3" else "log10(1/(mol_frac s))",
+             "bounds": [-16.0, 14.0]} for n in CONSTANTS
+        ],
+        "reaction_system": "CO oxidation",
+        "access_status": "public",
+        "license": "CC-BY-4.0",
+        "notes": "Bounds are wide on purpose: the Eyring adsorption constant is near 1e13 /s and "
+                 "the reverse constants of the two strongly exothermic steps are near 1e-13 /s.",
+    }
+
+
+def protocol(temperature_K: float, seed: int, bit_period_s: float, n_samples: int) -> dict:
+    return {
+        "protocol": "prbs",
+        "parameters": {
+            "species": "CO", "low_mol_frac": CO_LOW, "high_mol_frac": CO_HIGH,
+            "mixing_tau_s": MIXING_TAU_S,
+            "waveform": {"form": "lfsr", "register_length": REGISTER,
+                         "taps": waveform.default_taps(REGISTER), "seed": seed,
+                         "bit_period_s": bit_period_s, "n_bits": 2 ** REGISTER - 1},
+        },
+        "base_conditions": {
+            "temperature_K": temperature_K, "pressure_kPa": 101.325,
+            "total_flow_sccm": TOTAL_FLOW_SCCM, "carrier": "He",
+            "feed_mol_frac": {"O2": O2_FEED},
+            "catalyst_mass_g": CATALYST_MASS_G,
+        },
+        "time_base": {"dt_s": DT, "n_samples": n_samples,
+                      "t0_absent_reason": "Simulated: there is no wall clock."},
+        "notes": "SYNTHETIC. One full period of a maximal-length LFSR; register length, taps "
+                 "and seed regenerate the waveform exactly.",
+    }
+
+
+def channels() -> dict:
+    exact = {"kind": "none", "noise_model": {"family": "exact",
+             "notes": "Simulated: the value is the one the model was driven with."}}
+    out = {}
+    for prefix, species, mz in (("co", "CO", 28), ("o2", "O2", 32), ("co2", "CO2", 44)):
+        out[f"{prefix}_time_s"] = {"units": "s", "quantity": "time", "uncertainty": exact}
+        out[f"{prefix}_frac"] = {
+            "units": "1", "quantity": "mole_fraction", "mz": mz, "species": species,
+            "time_column": f"{prefix}_time_s", "uncertainty": exact,
+        }
+    out["co2_frac"]["uncertainty"] = {
+        "kind": "constant_sigma", "value": SIGMA_CO2,
+        "noise_model": {"family": "gaussian_homoscedastic",
+                        "notes": "Simulated: independent Gaussian noise of exactly this sigma "
+                                 "was added to the model's CO2 trace. Not clipped at zero."},
+    }
+    return out
+
+
+def build() -> dict[Path, str]:
+    """Every generated file, as {path: text}. Pure: nothing is written here."""
+    files: dict[Path, str] = {}
+    spec = model_spec()
+    mech = mechanism.from_document(spec)
+    assert list(mech.constant_names) == CONSTANTS, mech.constant_names
+    _integrate, production = integrate.compile_integrator(mech)
+    theta0 = integrate.clean_surface(mech)
+    gas = {g: i for i, g in enumerate(mech.gas)}
+    log10_scale = physical_log10_scale(CATALYST_MASS_G, SITE_DENSITY_UMOL_PER_G, TOTAL_FLOW_SCCM)
+    rng = np.random.default_rng(NOISE_SEED)
+
+    truth = {
+        "what": "The constants every dataset in this spoke was simulated from.",
+        "source": "Gusmao, Yu and Medford, 'Parameter identifiability in inverse microkinetic "
+                  "modeling: a synthetic multimodal benchmark' (in preparation): three-step "
+                  "Langmuir-Hinshelwood CO oxidation, energies from scaling relations. No "
+                  "measurement entered these numbers.",
+        "prefactor": "Eyring, kB T / h, on every forward step",
+        "steps": [{"equation": eq, "name": name, "Ea_forward_eV": ea, "dE_eV": de}
+                  for eq, name, ea, de in STEPS],
+        "constant_order": CONSTANTS,
+        "log10_scale": log10_scale,
+        "log10_scale_meaning": "log10 of sites per total molar flow (catalyst mass x site "
+                               "density / flow); observed CO2 fraction = scale x rate per site",
+        "site_density_umol_per_g": SITE_DENSITY_UMOL_PER_G,
+        "sigma_co2_mol_frac": SIGMA_CO2,
+        "noise_seed": NOISE_SEED,
+        "solver": integrate.DEFAULT_SOLVER,
+        "per_temperature": {},
+        "runs": {},
+    }
+
+    for temperature in TEMPERATURES_K:
+        log10k = log10_constants(temperature)
+        truth["per_temperature"][f"{temperature:.0f}"] = {
+            "log10_constants": dict(zip(CONSTANTS, map(float, np.round(log10k, 6)))),
+            "log10_K1": float(round(log10k[0] - log10k[1], 6)),
+        }
+        for label, seed, bit_period in RUNS:
+            dataset_id = f"synth-coox-{temperature:.0f}k-{label}"
+            n_grid = int(round((2 ** REGISTER - 1) * bit_period / DT))
+            proto = protocol(temperature, seed, bit_period, n_grid)
+            y = waveform.synthesize(mech, proto["parameters"], proto["base_conditions"], DT)
+            rate, certificate = production(10.0 ** log10k, y, DT, theta0, "CO2",
+                                           with_certificate=True)
+            clean = 10.0 ** log10_scale * np.asarray(rate)
+            certificate = float(certificate)
+            if not (np.isfinite(clean).all() and certificate < 1e-6):
+                sys.exit(f"{dataset_id}: the integration did not converge "
+                         f"(worst Newton residual {certificate:.2e})")
+            conversion = float(np.max(clean / y[:, gas["CO"]]))
+            if conversion > MAX_CONVERSION:
+                sys.exit(f"{dataset_id}: peak CO conversion {conversion:.1%} exceeds "
+                         f"{MAX_CONVERSION:.0%}; the gradientless reactor does not apply")
+            observed = clean + rng.normal(scale=SIGMA_CO2, size=n_grid)
+
+            times = np.arange(n_grid) * DT
+            lines = ["co_time_s,co_frac,o2_time_s,o2_frac,co2_time_s,co2_frac"]
+            for i in range(n_grid):
+                t = f"{times[i]:.3f}"
+                lines.append(f"{t},{float(y[i, gas['CO']])!r},{t},{float(y[i, gas['O2']])!r},"
+                             f"{t},{float(observed[i])!r}")
+            csv_rel = Path("canonical") / f"{dataset_id}.csv"
+            files[csv_rel] = "\n".join(lines) + "\n"
+
+            truth["runs"][dataset_id] = {
+                "temperature_K": temperature, "lfsr_seed": seed, "bit_period_s": bit_period,
+                "newton_residual_max": certificate,
+                "peak_co_conversion": round(conversion, 5),
+                "co2_mol_frac_min": float(clean.min()), "co2_mol_frac_max": float(clean.max()),
+                "signal_to_noise_peak": round(float(clean.max() / SIGMA_CO2), 1),
+            }
+            files[Path("manifests") / f"{dataset_id}.json"] = json.dumps({
+                "schema_version": SCHEMA,
+                "dataset_id": dataset_id,
+                "batch_id": BATCH_ID,
+                "lineage_id": f"synth-coox-{temperature:.0f}k",
+                "layer": "canonical",
+                "status": "ok",
+                "autonomy_level": "A2",
+                "measurement_type": "prbs_kinetics",
+                "sample_id": SAMPLE_ID,
+                "instrument": {"model": "SIMULATED: tcat-kinetics gradientless reactor",
+                               "identifier": "SYNTH-DIFFERENTIAL-1", "site": "simulation"},
+                "channels": channels(),
+                "files": [{"__FILE__": csv_rel.as_posix(), "rows": n_grid}],
+                "protocol": proto,
+                "time_base": {"kind": "per_channel", "dt_s": DT, "n_samples": n_grid,
+                              "t0_absent_reason": "Simulated: there is no wall clock."},
+                "reaction_system": "CO oxidation",
+                "catalyst_family": "synthetic",
+                "access_status": "public",
+                "license": "CC-BY-4.0",
+                "provenance": make_artifact_id(
+                    tool="raw", name=dataset_id, when=WHEN, tool_version="0", inputs=[],
+                    parameters={"generator": "scripts/make_synthetic.py",
+                                "noise_seed": NOISE_SEED}),
+                "notes": "SYNTHETIC, not a measurement. Simulated by scripts/make_synthetic.py "
+                         "from the constants in truth/truth.json, with Gaussian noise on the "
+                         "CO2 channel only; the CO and O2 channels are the exact forcing. The "
+                         "surface starts clean at t = 0.",
+            }, indent=2) + "\n"
+
+    files[Path("truth") / "truth.json"] = json.dumps(truth, indent=2) + "\n"
+    files[Path("truth") / "model-spec-co-ox-3step-lh.json"] = json.dumps(spec, indent=2) + "\n"
+    files[Path("samples") / f"{SAMPLE_ID}.json"] = json.dumps({
+        "schema_version": SCHEMA,
+        "sample_id": SAMPLE_ID,
+        "status": "ok",
+        "catalyst_family": "synthetic",
+        "identifiers": {"formula": "none"},
+        "batch_id": BATCH_ID,
+        "properties": {"site_density": {
+            "value": SITE_DENSITY_UMOL_PER_G, "units": "umol/g",
+            "method": "assigned: the value the simulation used"}},
+        "access_status": "public",
+        "license": "CC-BY-4.0",
+        "notes": "SYNTHETIC. There is no material: this record names the model catalyst the "
+                 "datasets were simulated for, so that they share a sample_id and a batch_id "
+                 "the way measurements on one charge would.",
+    }, indent=2) + "\n"
+    return files
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--check", action="store_true",
+                    help="write nothing; exit 1 if a committed file differs from what would be written")
+    args = ap.parse_args()
+    files = build()
+    # The manifests cite the CSV bytes, so the CSVs are settled first.
+    stale = []
+    for rel, text in sorted(files.items(), key=lambda kv: kv[0].parts[0] != "canonical"):
+        path = ROOT / rel
+        if rel.parts[0] == "manifests":
+            doc = json.loads(text)
+            entry = doc["files"][0]
+            csv = ROOT / entry.pop("__FILE__")
+            if not args.check or csv.exists():
+                doc["files"] = [{**ManifestEntry.from_file(csv, repo_root=ROOT).to_dict(),
+                                 "media_type": "text/csv", **entry}]
+            text = json.dumps(doc, indent=2) + "\n"
+        if args.check:
+            if not path.exists() or path.read_text() != text:
+                stale.append(rel.as_posix())
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8", newline="\n")
+    if args.check:
+        if stale:
+            sys.exit("generated files are out of date; run scripts/make_synthetic.py:\n  "
+                     + "\n  ".join(stale))
+        print(f"{len(files)} generated files are current")
+    else:
+        print(f"wrote {len(files)} files")
+
+
+if __name__ == "__main__":
+    main()

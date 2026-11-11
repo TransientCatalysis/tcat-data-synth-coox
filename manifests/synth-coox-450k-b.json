@@ -1,0 +1,152 @@
+{
+  "schema_version": "0.9.0",
+  "dataset_id": "synth-coox-450k-b",
+  "batch_id": "SYNTH-LH3-batch1",
+  "lineage_id": "synth-coox-450k",
+  "layer": "canonical",
+  "status": "ok",
+  "autonomy_level": "A2",
+  "measurement_type": "prbs_kinetics",
+  "sample_id": "SYNTH-LH3",
+  "instrument": {
+    "model": "SIMULATED: tcat-kinetics gradientless reactor",
+    "identifier": "SYNTH-DIFFERENTIAL-1",
+    "site": "simulation"
+  },
+  "channels": {
+    "co_time_s": {
+      "units": "s",
+      "quantity": "time",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "exact",
+          "notes": "Simulated: the value is the one the model was driven with."
+        }
+      }
+    },
+    "co_frac": {
+      "units": "1",
+      "quantity": "mole_fraction",
+      "mz": 28,
+      "species": "CO",
+      "time_column": "co_time_s",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "exact",
+          "notes": "Simulated: the value is the one the model was driven with."
+        }
+      }
+    },
+    "o2_time_s": {
+      "units": "s",
+      "quantity": "time",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "exact",
+          "notes": "Simulated: the value is the one the model was driven with."
+        }
+      }
+    },
+    "o2_frac": {
+      "units": "1",
+      "quantity": "mole_fraction",
+      "mz": 32,
+      "species": "O2",
+      "time_column": "o2_time_s",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "exact",
+          "notes": "Simulated: the value is the one the model was driven with."
+        }
+      }
+    },
+    "co2_time_s": {
+      "units": "s",
+      "quantity": "time",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "exact",
+          "notes": "Simulated: the value is the one the model was driven with."
+        }
+      }
+    },
+    "co2_frac": {
+      "units": "1",
+      "quantity": "mole_fraction",
+      "mz": 44,
+      "species": "CO2",
+      "time_column": "co2_time_s",
+      "uncertainty": {
+        "kind": "constant_sigma",
+        "value": 5e-06,
+        "noise_model": {
+          "family": "gaussian_homoscedastic",
+          "notes": "Simulated: independent Gaussian noise of exactly this sigma was added to the model's CO2 trace. Not clipped at zero."
+        }
+      }
+    }
+  },
+  "files": [
+    {
+      "sha256": "045251bbf52157a51156a12b57dae5269b6dffdace667621db6100daa76e74dc",
+      "size_bytes": 347566,
+      "format": "csv",
+      "path": "canonical/synth-coox-450k-b.csv",
+      "rows": 5040,
+      "media_type": "text/csv"
+    }
+  ],
+  "protocol": {
+    "protocol": "prbs",
+    "parameters": {
+      "species": "CO",
+      "low_mol_frac": 0.01,
+      "high_mol_frac": 0.03,
+      "mixing_tau_s": 1.0,
+      "waveform": {
+        "form": "lfsr",
+        "register_length": 6,
+        "taps": [
+          6,
+          5
+        ],
+        "seed": 5,
+        "bit_period_s": 4.0,
+        "n_bits": 63
+      }
+    },
+    "base_conditions": {
+      "temperature_K": 450.0,
+      "pressure_kPa": 101.325,
+      "total_flow_sccm": 100.0,
+      "carrier": "He",
+      "feed_mol_frac": {
+        "O2": 0.1
+      },
+      "catalyst_mass_g": 0.005
+    },
+    "time_base": {
+      "dt_s": 0.05,
+      "n_samples": 5040,
+      "t0_absent_reason": "Simulated: there is no wall clock."
+    },
+    "notes": "SYNTHETIC. One full period of a maximal-length LFSR; register length, taps and seed regenerate the waveform exactly."
+  },
+  "time_base": {
+    "kind": "per_channel",
+    "dt_s": 0.05,
+    "n_samples": 5040,
+    "t0_absent_reason": "Simulated: there is no wall clock."
+  },
+  "reaction_system": "CO oxidation",
+  "catalyst_family": "synthetic",
+  "access_status": "public",
+  "license": "CC-BY-4.0",
+  "provenance": "raw-synth-coox-450k-b-2026-11-11-bd323f",
+  "notes": "SYNTHETIC, not a measurement. Simulated by scripts/make_synthetic.py from the constants in truth/truth.json, with Gaussian noise on the CO2 channel only; the CO and O2 channels are the exact forcing. The surface starts clean at t = 0."
+}

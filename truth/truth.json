@@ -1,0 +1,136 @@
+{
+  "what": "The constants every dataset in this spoke was simulated from.",
+  "source": "Gusmao, Yu and Medford, 'Parameter identifiability in inverse microkinetic modeling: a synthetic multimodal benchmark' (in preparation): three-step Langmuir-Hinshelwood CO oxidation, energies from scaling relations. No measurement entered these numbers.",
+  "prefactor": "Eyring, kB T / h, on every forward step",
+  "steps": [
+    {
+      "equation": "CO + * -> CO*",
+      "name": "R1 CO adsorption",
+      "Ea_forward_eV": 0.0,
+      "dE_eV": -0.223
+    },
+    {
+      "equation": "O2 + 2 * -> 2 O*",
+      "name": "R2 dissociative O2 adsorption",
+      "Ea_forward_eV": 0.981,
+      "dE_eV": -1.288
+    },
+    {
+      "equation": "CO* + O* -> CO2 + 2 *",
+      "name": "R3 surface reaction, CO2 leaves directly",
+      "Ea_forward_eV": 0.75,
+      "dE_eV": -1.576
+    }
+  ],
+  "constant_order": [
+    "k1",
+    "k_1",
+    "k2",
+    "k_2",
+    "k3",
+    "k_3"
+  ],
+  "log10_scale": -3.5702993863548373,
+  "log10_scale_meaning": "log10 of sites per total molar flow (catalyst mass x site density / flow); observed CO2 fraction = scale x rate per site",
+  "site_density_umol_per_g": 4.0,
+  "sigma_co2_mol_frac": 5e-06,
+  "noise_seed": 20261111,
+  "solver": "sdirk2-damped-20x40",
+  "per_temperature": {
+    "440": {
+      "log10_constants": {
+        "k1": 12.96228,
+        "k_1": 10.408029,
+        "k2": 1.725865,
+        "k_2": -13.02694,
+        "k3": 4.371749,
+        "k_3": -13.67982
+      },
+      "log10_K1": 2.554251
+    },
+    "450": {
+      "log10_constants": {
+        "k1": 12.97204,
+        "k_1": 10.47455,
+        "k2": 1.985323,
+        "k_2": -12.439642,
+        "k3": 4.572409,
+        "k_3": -13.078014
+      },
+      "log10_K1": 2.49749
+    },
+    "460": {
+      "log10_constants": {
+        "k1": 12.981585,
+        "k_1": 10.538388,
+        "k2": 2.23371,
+        "k_2": -11.877669,
+        "k3": 4.764555,
+        "k_3": -12.502163
+      },
+      "log10_K1": 2.443197
+    }
+  },
+  "runs": {
+    "synth-coox-440k-a": {
+      "temperature_K": 440.0,
+      "lfsr_seed": 1,
+      "bit_period_s": 2.0,
+      "newton_residual_max": 2.8742689829333423e-07,
+      "peak_co_conversion": 0.01362,
+      "co2_mol_frac_min": 0.0,
+      "co2_mol_frac_max": 0.0001362284852149702,
+      "signal_to_noise_peak": 27.2
+    },
+    "synth-coox-440k-b": {
+      "temperature_K": 440.0,
+      "lfsr_seed": 5,
+      "bit_period_s": 4.0,
+      "newton_residual_max": 2.9402805921170487e-07,
+      "peak_co_conversion": 0.01362,
+      "co2_mol_frac_min": 0.0,
+      "co2_mol_frac_max": 0.0001362284852149702,
+      "signal_to_noise_peak": 27.2
+    },
+    "synth-coox-450k-a": {
+      "temperature_K": 450.0,
+      "lfsr_seed": 1,
+      "bit_period_s": 2.0,
+      "newton_residual_max": 2.8506319981148747e-07,
+      "peak_co_conversion": 0.03028,
+      "co2_mol_frac_min": 0.0,
+      "co2_mol_frac_max": 0.0003028095244703534,
+      "signal_to_noise_peak": 60.6
+    },
+    "synth-coox-450k-b": {
+      "temperature_K": 450.0,
+      "lfsr_seed": 5,
+      "bit_period_s": 4.0,
+      "newton_residual_max": 2.845592512337772e-07,
+      "peak_co_conversion": 0.03028,
+      "co2_mol_frac_min": 0.0,
+      "co2_mol_frac_max": 0.0003028095244703534,
+      "signal_to_noise_peak": 60.6
+    },
+    "synth-coox-460k-a": {
+      "temperature_K": 460.0,
+      "lfsr_seed": 1,
+      "bit_period_s": 2.0,
+      "newton_residual_max": 6.058852253533352e-07,
+      "peak_co_conversion": 0.06466,
+      "co2_mol_frac_min": 0.0,
+      "co2_mol_frac_max": 0.0006466300508885339,
+      "signal_to_noise_peak": 129.3
+    },
+    "synth-coox-460k-b": {
+      "temperature_K": 460.0,
+      "lfsr_seed": 5,
+      "bit_period_s": 4.0,
+      "newton_residual_max": 3.0851571356227257e-07,
+      "peak_co_conversion": 0.06466,
+      "co2_mol_frac_min": 0.0,
+      "co2_mol_frac_max": 0.0006466300508885339,
+      "signal_to_noise_peak": 129.3
+    }
+  }
+}

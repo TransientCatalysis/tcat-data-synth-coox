@@ -1,0 +1,117 @@
+{
+  "schema_version": "0.9.0",
+  "spec_id": "co-ox-3step-lh",
+  "family": "microkinetic",
+  "name": "CO oxidation, three-step Langmuir-Hinshelwood, fully reversible",
+  "description": "Molecular CO adsorption, dissociative O2 adsorption on two sites, and a surface reaction that releases CO2 directly. Six rate constants.",
+  "parameter_transform": "log10",
+  "mechanism": {
+    "sites": [
+      {
+        "name": "*",
+        "density": 1.0
+      }
+    ],
+    "gas": [
+      {
+        "name": "CO"
+      },
+      {
+        "name": "O2"
+      },
+      {
+        "name": "CO2"
+      }
+    ],
+    "adsorbates": [
+      {
+        "name": "CO*",
+        "site": "*",
+        "composition": {
+          "C": 1,
+          "O": 1
+        }
+      },
+      {
+        "name": "O*",
+        "site": "*",
+        "composition": {
+          "O": 1
+        }
+      }
+    ],
+    "steps": [
+      {
+        "equation": "CO + * -> CO*",
+        "name": "R1 CO adsorption",
+        "reversible": true
+      },
+      {
+        "equation": "O2 + 2 * -> 2 O*",
+        "name": "R2 dissociative O2 adsorption",
+        "reversible": true
+      },
+      {
+        "equation": "CO* + O* -> CO2 + 2 *",
+        "name": "R3 surface reaction, CO2 leaves directly",
+        "reversible": true
+      }
+    ],
+    "activity_basis": "mole_fraction",
+    "gas_constant_J_per_mol_K": 8.314
+  },
+  "free_parameters": [
+    {
+      "name": "k1",
+      "units": "log10(1/(mol_frac s))",
+      "bounds": [
+        -16.0,
+        14.0
+      ]
+    },
+    {
+      "name": "k_1",
+      "units": "log10(1/s)",
+      "bounds": [
+        -16.0,
+        14.0
+      ]
+    },
+    {
+      "name": "k2",
+      "units": "log10(1/(mol_frac s))",
+      "bounds": [
+        -16.0,
+        14.0
+      ]
+    },
+    {
+      "name": "k_2",
+      "units": "log10(1/s)",
+      "bounds": [
+        -16.0,
+        14.0
+      ]
+    },
+    {
+      "name": "k3",
+      "units": "log10(1/s)",
+      "bounds": [
+        -16.0,
+        14.0
+      ]
+    },
+    {
+      "name": "k_3",
+      "units": "log10(1/s)",
+      "bounds": [
+        -16.0,
+        14.0
+      ]
+    }
+  ],
+  "reaction_system": "CO oxidation",
+  "access_status": "public",
+  "license": "CC-BY-4.0",
+  "notes": "Bounds are wide on purpose: the Eyring adsorption constant is near 1e13 /s and the reverse constants of the two strongly exothermic steps are near 1e-13 /s."
+}

@@ -1,0 +1,20 @@
+{
+  "spoke_id": "tcat-data-synth-coox",
+  "name": "Synthetic PRBS CO-oxidation data, simulated from a known three-step microkinetic model",
+  "stewards": [
+    {
+      "name": "A. J. Medford",
+      "email": "ajm@gatech.edu",
+      "role": "data_steward",
+      "github": "ajmedford",
+      "institution": "Georgia Institute of Technology",
+      "orcid": "0000-0001-8311-9581"
+    }
+  ],
+  "granularity": "campaign",
+  "maturity": {
+    "rung": "sandbox"
+  },
+  "kind": "data",
+  "standard_version": "0.9.0"
+}

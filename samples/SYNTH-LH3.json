@@ -1,0 +1,20 @@
+{
+  "schema_version": "0.9.0",
+  "sample_id": "SYNTH-LH3",
+  "status": "ok",
+  "catalyst_family": "synthetic",
+  "identifiers": {
+    "formula": "none"
+  },
+  "batch_id": "SYNTH-LH3-batch1",
+  "properties": {
+    "site_density": {
+      "value": 4.0,
+      "units": "umol/g",
+      "method": "assigned: the value the simulation used"
+    }
+  },
+  "access_status": "public",
+  "license": "CC-BY-4.0",
+  "notes": "SYNTHETIC. There is no material: this record names the model catalyst the datasets were simulated for, so that they share a sample_id and a batch_id the way measurements on one charge would."
+}
