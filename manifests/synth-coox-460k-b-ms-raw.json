@@ -1,0 +1,238 @@
+{
+  "schema_version": "0.9.0",
+  "dataset_id": "synth-coox-460k-b-ms-raw",
+  "batch_id": "SYNTH-LH3-batch1",
+  "lineage_id": "synth-coox-460k",
+  "layer": "raw",
+  "status": "ok",
+  "autonomy_level": "A2",
+  "measurement_type": "prbs_kinetics",
+  "sample_id": "SYNTH-LH3",
+  "instrument": {
+    "model": "SIMULATED: five-mass quadrupole, pulse counting",
+    "identifier": "SYNTH-MS-1",
+    "site": "simulation"
+  },
+  "channels": {
+    "he_time_s": {
+      "units": "s",
+      "quantity": "time",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "exact",
+          "notes": "Simulated: every mass of a scan is stamped at the scan's start."
+        }
+      }
+    },
+    "he_cps": {
+      "units": "counts/s",
+      "quantity": "ion_count_rate",
+      "mz": 4,
+      "species": "He",
+      "time_column": "he_time_s",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "counting",
+          "parameters": {
+            "dwell_s": 0.01
+          },
+          "notes": "Simulated Poisson counts in one dwell, reported as a rate: the standard deviation of a value is sqrt(rate / dwell_s). No sigma column is carried because it follows from the value."
+        }
+      }
+    },
+    "co_time_s": {
+      "units": "s",
+      "quantity": "time",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "exact",
+          "notes": "Simulated: every mass of a scan is stamped at the scan's start."
+        }
+      }
+    },
+    "co_cps": {
+      "units": "counts/s",
+      "quantity": "ion_count_rate",
+      "mz": 28,
+      "species": "CO",
+      "time_column": "co_time_s",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "counting",
+          "parameters": {
+            "dwell_s": 0.01
+          },
+          "notes": "Simulated Poisson counts in one dwell, reported as a rate: the standard deviation of a value is sqrt(rate / dwell_s). No sigma column is carried because it follows from the value."
+        }
+      }
+    },
+    "o2_time_s": {
+      "units": "s",
+      "quantity": "time",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "exact",
+          "notes": "Simulated: every mass of a scan is stamped at the scan's start."
+        }
+      }
+    },
+    "o2_cps": {
+      "units": "counts/s",
+      "quantity": "ion_count_rate",
+      "mz": 32,
+      "species": "O2",
+      "time_column": "o2_time_s",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "counting",
+          "parameters": {
+            "dwell_s": 0.01
+          },
+          "notes": "Simulated Poisson counts in one dwell, reported as a rate: the standard deviation of a value is sqrt(rate / dwell_s). No sigma column is carried because it follows from the value."
+        }
+      }
+    },
+    "ar_time_s": {
+      "units": "s",
+      "quantity": "time",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "exact",
+          "notes": "Simulated: every mass of a scan is stamped at the scan's start."
+        }
+      }
+    },
+    "ar_cps": {
+      "units": "counts/s",
+      "quantity": "ion_count_rate",
+      "mz": 40,
+      "species": "Ar",
+      "time_column": "ar_time_s",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "counting",
+          "parameters": {
+            "dwell_s": 0.01
+          },
+          "notes": "Simulated Poisson counts in one dwell, reported as a rate: the standard deviation of a value is sqrt(rate / dwell_s). No sigma column is carried because it follows from the value."
+        }
+      },
+      "notes": "No argon is fed. The channel is carried because the closure sums over it, and it reads zero in every scan."
+    },
+    "co2_time_s": {
+      "units": "s",
+      "quantity": "time",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "exact",
+          "notes": "Simulated: every mass of a scan is stamped at the scan's start."
+        }
+      }
+    },
+    "co2_cps": {
+      "units": "counts/s",
+      "quantity": "ion_count_rate",
+      "mz": 44,
+      "species": "CO2",
+      "time_column": "co2_time_s",
+      "uncertainty": {
+        "kind": "none",
+        "noise_model": {
+          "family": "counting",
+          "parameters": {
+            "dwell_s": 0.01
+          },
+          "notes": "Simulated Poisson counts in one dwell, reported as a rate: the standard deviation of a value is sqrt(rate / dwell_s). No sigma column is carried because it follows from the value."
+        }
+      }
+    }
+  },
+  "files": [
+    {
+      "sha256": "11d21a989970c134bdf936bd6dbb05088cef32fa91647c2f1e39024a0acdb8f9",
+      "size_bytes": 364294,
+      "format": "csv",
+      "path": "raw/ms/synth-coox-460k-b-ms-raw.csv",
+      "rows": 5040,
+      "media_type": "text/csv"
+    }
+  ],
+  "protocol": {
+    "protocol": "prbs",
+    "parameters": {
+      "species": "CO",
+      "low_mol_frac": 0.01,
+      "high_mol_frac": 0.03,
+      "mixing_tau_s": 1.0,
+      "waveform": {
+        "form": "lfsr",
+        "register_length": 6,
+        "taps": [
+          6,
+          5
+        ],
+        "seed": 5,
+        "bit_period_s": 4.0,
+        "n_bits": 63
+      }
+    },
+    "base_conditions": {
+      "temperature_K": 460.0,
+      "pressure_kPa": 101.325,
+      "total_flow_sccm": 100.0,
+      "carrier": "He",
+      "feed_mol_frac": {
+        "O2": 0.1
+      },
+      "catalyst_mass_g": 0.005
+    },
+    "time_base": {
+      "dt_s": 0.05,
+      "n_samples": 5040,
+      "t0_absent_reason": "Simulated: there is no wall clock."
+    },
+    "notes": "SYNTHETIC. One full period of a maximal-length LFSR; register length, taps and seed regenerate the waveform exactly."
+  },
+  "time_base": {
+    "kind": "per_channel",
+    "dt_s": 0.05,
+    "n_samples": 5040,
+    "t0_absent_reason": "Simulated: there is no wall clock."
+  },
+  "reaction_system": "CO oxidation",
+  "catalyst_family": "synthetic",
+  "access_status": "public",
+  "license": "CC-BY-4.0",
+  "provenance": {
+    "artifact_id": "raw-synth-coox-460k-b-ms-raw-2026-11-11-dfc4a5",
+    "tool": {
+      "name": "make_synthetic.py",
+      "version": "0.1.0",
+      "git_sha": "unknown",
+      "conforming": false
+    },
+    "inputs": [],
+    "parameters": {
+      "generator": "scripts/make_synthetic.py",
+      "noise_seed": [
+        20261112,
+        5
+      ]
+    },
+    "data_schema_version": "0.9.0",
+    "autonomy_level": "A2",
+    "durability": "durable",
+    "created_at": "2026-11-11T00:00:00Z",
+    "notes": "Written by this spoke's generator script from a simulation, not by a conforming tool and not by an instrument."
+  },
+  "notes": "SYNTHETIC, not a measurement, and the instrument is INVENTED. Count rates a five-mass quadrupole would report for the run synth-coox-460k-b: the exact simulated mole fractions (feed CO and O2, outlet CO2, helium the balance) pushed forward through the sensor model ms-relative-closure with the response factors and cracking fractions of the two records under calibrations/, a gain that drifts sinusoidally, and Poisson noise on the counts of each dwell. Every constant is in truth/truth.json under mass_spectrometer. This is not the source of canonical/synth-coox-460k-b.csv, whose CO2 channel carries Gaussian noise drawn separately; both come from one integration. Calibrate it with tcat-calibrate-ms and sensor_model=ms-relative-closure."
+}

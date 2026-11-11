@@ -1,0 +1,59 @@
+{
+  "calibration_id": "cal-synth-ms1-sensitivity-2026-11-11-63da5c",
+  "schema_version": "0.9.0",
+  "instrument": {
+    "model": "SIMULATED: five-mass quadrupole, pulse counting",
+    "identifier": "SYNTH-MS-1",
+    "site": "simulation"
+  },
+  "kind": "ms_sensitivity",
+  "owner": "nobody: a simulated instrument",
+  "entries": [
+    {
+      "valid_from": "2026-11-11T00:00:00Z",
+      "channels": {
+        "he_frac": {
+          "sensitivity": 2.0,
+          "units": "1/(counts/s)",
+          "mz": 4,
+          "species": "He",
+          "notes": "INVENTED. Relative response 0.5; the sensitivity is its reciprocal because a sensitivity multiplies the signal."
+        },
+        "co_frac": {
+          "sensitivity": 1.0,
+          "units": "1/(counts/s)",
+          "mz": 28,
+          "species": "CO",
+          "notes": "INVENTED. Relative response 1.0; the sensitivity is its reciprocal because a sensitivity multiplies the signal."
+        },
+        "o2_frac": {
+          "sensitivity": 1.25,
+          "units": "1/(counts/s)",
+          "mz": 32,
+          "species": "O2",
+          "notes": "INVENTED. Relative response 0.8; the sensitivity is its reciprocal because a sensitivity multiplies the signal."
+        },
+        "ar_frac": {
+          "sensitivity": 0.8,
+          "units": "1/(counts/s)",
+          "mz": 40,
+          "species": "Ar",
+          "notes": "INVENTED. Relative response 1.25; the sensitivity is its reciprocal because a sensitivity multiplies the signal."
+        },
+        "co2_frac": {
+          "sensitivity": 0.625,
+          "units": "1/(counts/s)",
+          "mz": 44,
+          "species": "CO2",
+          "notes": "INVENTED. Relative response 1.6; the sensitivity is its reciprocal because a sensitivity multiplies the signal."
+        }
+      },
+      "fragmentation_matrix_ref": "art://cal-synth-ms1-fragmentation-2026-11-11-2f667c",
+      "determined_from": [],
+      "notes": "INVENTED round numbers. Relative: under ms-relative-closure the weighted rates are normalised to sum to one, so only the ratios between channels matter and the gain cancels."
+    }
+  ],
+  "access_status": "public",
+  "license": "CC-BY-4.0",
+  "notes": "SYNTHETIC and INVENTED. No instrument was calibrated: these are the numbers scripts/make_synthetic.py generated the raw layer with, so applying them recovers the simulated mole fractions."
+}

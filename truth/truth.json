@@ -132,5 +132,40 @@
       "co2_mol_frac_max": 0.0006466300508885339,
       "signal_to_noise_peak": 129.3
     }
+  },
+  "trajectories": {
+    "what": "truth/trajectories/<dataset_id>.csv: the noise-free outlet CO2 fraction and the coverages of the same integration, on the 50 ms grid, to ten significant figures. The CO and O2 fractions are exact in canonical/.",
+    "columns": [
+      "time_s",
+      "co2_frac",
+      "theta_co",
+      "theta_o"
+    ]
+  },
+  "mass_spectrometer": {
+    "what": "INVENTED. The forward model the raw layer (raw/ms/) was generated with; the calibration records under calibrations/ carry the same numbers. No instrument is described.",
+    "sensor_model": "ms-relative-closure",
+    "relative_response": {
+      "He": 0.5,
+      "CO": 1.0,
+      "O2": 0.8,
+      "Ar": 1.25,
+      "CO2": 1.6
+    },
+    "cracking": {
+      "CO2->CO": 0.1,
+      "CO->CO2": 0.001
+    },
+    "gain_counts_per_s": 200000000.0,
+    "gain_drift_amplitude": 0.05,
+    "gain_drift_period_s": 90.0,
+    "dwell_s": 0.01,
+    "noise": "Poisson counts in one dwell, independent per mass and per scan",
+    "noise_seed": 20261112,
+    "closure_bias": "the tool's fractions are the true ones divided by 1 + cracking[CO->CO2] x response[CO] x x_CO / response[CO2]",
+    "calibrations": {
+      "ms_sensitivity": "cal-synth-ms1-sensitivity-2026-11-11-63da5c",
+      "ms_fragmentation": "cal-synth-ms1-fragmentation-2026-11-11-2f667c"
+    }
   }
 }

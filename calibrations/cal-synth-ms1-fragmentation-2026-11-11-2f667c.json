@@ -1,0 +1,25 @@
+{
+  "calibration_id": "cal-synth-ms1-fragmentation-2026-11-11-2f667c",
+  "schema_version": "0.9.0",
+  "instrument": {
+    "model": "SIMULATED: five-mass quadrupole, pulse counting",
+    "identifier": "SYNTH-MS-1",
+    "site": "simulation"
+  },
+  "kind": "ms_fragmentation",
+  "owner": "nobody: a simulated instrument",
+  "entries": [
+    {
+      "valid_from": "2026-11-11T00:00:00Z",
+      "matrix": {
+        "CO2->CO": 0.1,
+        "CO->CO2": 0.001
+      },
+      "determined_from": [],
+      "notes": "INVENTED round numbers. CO2->CO is the share of the m/z 44 rate that appears on m/z 28; CO->CO2 is a CO-tracking background on m/z 44, stored as a matrix entry because that is how the sensor model ms-relative-closure reads it."
+    }
+  ],
+  "access_status": "public",
+  "license": "CC-BY-4.0",
+  "notes": "SYNTHETIC and INVENTED. No instrument was calibrated: these are the numbers scripts/make_synthetic.py generated the raw layer with, so applying them recovers the simulated mole fractions."
+}

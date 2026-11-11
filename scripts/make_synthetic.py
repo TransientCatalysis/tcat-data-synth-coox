@@ -4,9 +4,9 @@
     python scripts/make_synthetic.py            # rewrite every generated file
     python scripts/make_synthetic.py --check    # fail if a committed file would change
 
-Everything under `canonical/`, `manifests/`, `samples/` and `truth/` is written here and
-nowhere else, so the bytes, their checksums and the constants that produced them cannot
-drift apart. Edit this script, never its outputs.
+Everything under `canonical/`, `raw/ms/`, `calibrations/`, `manifests/`, `samples/` and
+`truth/` is written here and nowhere else, so the bytes, their checksums and the constants
+that produced them cannot drift apart. Edit this script, never its outputs.
 
 THE MODEL is the three-step Langmuir-Hinshelwood CO oxidation used as a synthetic
 benchmark in Gusmao, Yu and Medford, "Parameter identifiability in inverse microkinetic
@@ -20,6 +20,12 @@ temperatures were chosen here: a differential (gradientless) reactor, CO switche
 two levels on a maximal-length shift-register sequence, oxygen in excess. The reactor
 model does not deplete the gas, so the conditions are picked to keep conversion low and
 the script refuses to write a run whose peak CO conversion exceeds `MAX_CONVERSION`.
+
+THE MASS SPECTROMETER is invented. Each run is also written as a RAW layer: the count
+rates a five-mass quadrupole would report, made by pushing the exact simulated mole
+fractions forward through the sensor model `ms-relative-closure` (helium the internal
+standard) and drawing Poisson counts. Its response factors, cracking fractions, gain,
+drift and dwell time are round numbers chosen here; none describes an instrument.
 """
 from __future__ import annotations
 
@@ -69,6 +75,31 @@ MAX_CONVERSION = 0.10
 
 SAMPLE_ID = "SYNTH-LH3"
 BATCH_ID = "SYNTH-LH3-batch1"
+
+# --- the mass spectrometer: every number in this block is INVENTED -----------------
+# Sensor model `ms-relative-closure` (tcat-tool-standard, sensor-models registry): the
+# count rate of each mass is weighted by 1 / (relative response) and the weighted rates
+# are normalised to sum to one, after two cracking corrections. Chosen because the
+# carrier is already helium, which is that model's internal standard, and because it
+# needs no analyser pressure, which a simulation could only make up. Round numbers,
+# picked for this spoke; they are no instrument's values.
+MS_INSTRUMENT = "SYNTH-MS-1"
+MS_CHANNELS = (                  # (column prefix, species, m/z, relative response a)
+    ("he", "He", 4, 0.5),
+    ("co", "CO", 28, 1.0),
+    ("o2", "O2", 32, 0.8),
+    ("ar", "Ar", 40, 1.25),
+    ("co2", "CO2", 44, 1.6),
+)
+MS_CRACKING = {
+    "CO2->CO": 0.10,             # fraction of the m/z 44 rate that also appears on m/z 28
+    "CO->CO2": 0.001,            # CO-tracking background on m/z 44, per unit corrected CO rate
+}
+MS_GAIN_CPS = 2.0e8              # counts/s per unit of (response x mole fraction)
+MS_DRIFT_AMPLITUDE = 0.05        # the gain drifts by +/- 5% ...
+MS_DRIFT_PERIOD_S = 90.0         # ... sinusoidally; a closure cancels it
+MS_DWELL_S = 0.01                # per mass: five masses in one 50 ms scan
+MS_NOISE_SEED = 20261112
 
 
 def log10_constants(temperature_K: float) -> np.ndarray:
@@ -156,6 +187,132 @@ def channels() -> dict:
     return out
 
 
+def generator_provenance(name: str, parameters: dict) -> dict:
+    """An inline provenance record for a dataset this script wrote. Not a tool run."""
+    return {
+        "artifact_id": make_artifact_id(tool="raw", name=name, when=WHEN, tool_version="0",
+                                        inputs=[], parameters=parameters),
+        "tool": {"name": "make_synthetic.py", "version": "0.1.0", "git_sha": "unknown",
+                 "conforming": False},
+        "inputs": [],
+        "parameters": parameters,
+        "data_schema_version": SCHEMA,
+        "autonomy_level": "A2",
+        "durability": "durable",
+        "created_at": f"{WHEN}T00:00:00Z",
+        "notes": "Written by this spoke's generator script from a simulation, not by a "
+                 "conforming tool and not by an instrument.",
+    }
+
+
+def ms_expected_rates(x: dict[str, np.ndarray], times: np.ndarray) -> dict[str, np.ndarray]:
+    """Expected count rate of each mass (counts/s) for exact mole fractions `x`.
+
+    The forward form of `ms-relative-closure`. With G the gain and a_s the response:
+
+        r_He = G a_He x_He      r_O2 = G a_O2 x_O2      r_Ar = G a_Ar x_Ar
+        CO*   = G a_CO x_CO                         (what CO itself puts on m/z 28)
+        r_CO2 = G a_CO2 x_CO2 + f(CO->CO2) CO*      (signal plus the CO-tracking background)
+        r_CO  = CO* + f(CO2->CO) r_CO2              (plus the CO2 fragment on m/z 28)
+
+    The tool undoes the two cracking terms exactly. Its closure then sums the RAW m/z 44
+    rate, background included, so every fraction it returns is the true one divided by
+    1 + f(CO->CO2) a_CO x_CO / a_CO2: at most 2e-5 low here. That is the sensor model's
+    documented property, not noise, and it is the only way the inversion is inexact.
+    """
+    a = {prefix: response for prefix, _species, _mz, response in MS_CHANNELS}
+    gain = MS_GAIN_CPS * (1.0 + MS_DRIFT_AMPLITUDE * np.sin(2.0 * np.pi * times / MS_DRIFT_PERIOD_S))
+    co_own = gain * a["co"] * x["co"]
+    co2 = gain * a["co2"] * x["co2"] + MS_CRACKING["CO->CO2"] * co_own
+    return {
+        "he": gain * a["he"] * x["he"],
+        "co": co_own + MS_CRACKING["CO2->CO"] * co2,
+        "o2": gain * a["o2"] * x["o2"],
+        "ar": gain * a["ar"] * x["ar"],
+        "co2": co2,
+    }
+
+
+def ms_channels() -> dict:
+    exact = {"kind": "none", "noise_model": {"family": "exact",
+             "notes": "Simulated: every mass of a scan is stamped at the scan's start."}}
+    out = {}
+    for prefix, species, mz, _response in MS_CHANNELS:
+        out[f"{prefix}_time_s"] = {"units": "s", "quantity": "time", "uncertainty": exact}
+        out[f"{prefix}_cps"] = {
+            "units": "counts/s", "quantity": "ion_count_rate", "mz": mz, "species": species,
+            "time_column": f"{prefix}_time_s",
+            "uncertainty": {"kind": "none", "noise_model": {
+                "family": "counting", "parameters": {"dwell_s": MS_DWELL_S},
+                "notes": "Simulated Poisson counts in one dwell, reported as a rate: the "
+                         "standard deviation of a value is sqrt(rate / dwell_s). No sigma "
+                         "column is carried because it follows from the value."}},
+        }
+    out["ar_cps"]["notes"] = ("No argon is fed. The channel is carried because the closure "
+                              "sums over it, and it reads zero in every scan.")
+    return out
+
+
+def ms_calibrations() -> tuple[dict, dict]:
+    """The two calibration records the raw layer is inverted with. INVENTED numbers."""
+    instrument = {"model": "SIMULATED: five-mass quadrupole, pulse counting",
+                  "identifier": MS_INSTRUMENT, "site": "simulation"}
+    invented = ("SYNTHETIC and INVENTED. No instrument was calibrated: these are the "
+                "numbers scripts/make_synthetic.py generated the raw layer with, so "
+                "applying them recovers the simulated mole fractions.")
+    fragmentation = {
+        "calibration_id": make_artifact_id(
+            tool="cal", name="synth-ms1-fragmentation", when=WHEN, tool_version="0",
+            inputs=[], parameters={"generator": "scripts/make_synthetic.py",
+                                   "matrix": MS_CRACKING}),
+        "schema_version": SCHEMA,
+        "instrument": instrument,
+        "kind": "ms_fragmentation",
+        "owner": "nobody: a simulated instrument",
+        "entries": [{
+            "valid_from": f"{WHEN}T00:00:00Z",
+            "matrix": dict(MS_CRACKING),
+            "determined_from": [],
+            "notes": "INVENTED round numbers. CO2->CO is the share of the m/z 44 rate that "
+                     "appears on m/z 28; CO->CO2 is a CO-tracking background on m/z 44, "
+                     "stored as a matrix entry because that is how the sensor model "
+                     "ms-relative-closure reads it.",
+        }],
+        "access_status": "public",
+        "license": "CC-BY-4.0",
+        "notes": invented,
+    }
+    sensitivity = {
+        "calibration_id": make_artifact_id(
+            tool="cal", name="synth-ms1-sensitivity", when=WHEN, tool_version="0",
+            inputs=[], parameters={"generator": "scripts/make_synthetic.py",
+                                   "relative_response": {p: a for p, _s, _m, a in MS_CHANNELS}}),
+        "schema_version": SCHEMA,
+        "instrument": instrument,
+        "kind": "ms_sensitivity",
+        "owner": "nobody: a simulated instrument",
+        "entries": [{
+            "valid_from": f"{WHEN}T00:00:00Z",
+            "channels": {
+                f"{prefix}_frac": {
+                    "sensitivity": 1.0 / response, "units": "1/(counts/s)",
+                    "mz": mz, "species": species,
+                    "notes": f"INVENTED. Relative response {response}; the sensitivity is "
+                             "its reciprocal because a sensitivity multiplies the signal.",
+                } for prefix, species, mz, response in MS_CHANNELS},
+            "fragmentation_matrix_ref": f"art://{fragmentation['calibration_id']}",
+            "determined_from": [],
+            "notes": "INVENTED round numbers. Relative: under ms-relative-closure the "
+                     "weighted rates are normalised to sum to one, so only the ratios "
+                     "between channels matter and the gain cancels.",
+        }],
+        "access_status": "public",
+        "license": "CC-BY-4.0",
+        "notes": invented,
+    }
+    return sensitivity, fragmentation
+
+
 def build() -> dict[Path, str]:
     """Every generated file, as {path: text}. Pure: nothing is written here."""
     files: dict[Path, str] = {}
@@ -167,6 +324,8 @@ def build() -> dict[Path, str]:
     gas = {g: i for i, g in enumerate(mech.gas)}
     log10_scale = physical_log10_scale(CATALYST_MASS_G, SITE_DENSITY_UMOL_PER_G, TOTAL_FLOW_SCCM)
     rng = np.random.default_rng(NOISE_SEED)
+    sensitivity, fragmentation = ms_calibrations()
+    run_index = 0
 
     truth = {
         "what": "The constants every dataset in this spoke was simulated from.",
@@ -187,6 +346,31 @@ def build() -> dict[Path, str]:
         "solver": integrate.DEFAULT_SOLVER,
         "per_temperature": {},
         "runs": {},
+        "trajectories": {
+            "what": "truth/trajectories/<dataset_id>.csv: the noise-free outlet CO2 fraction "
+                    "and the coverages of the same integration, on the 50 ms grid, to ten "
+                    "significant figures. The CO and O2 fractions are exact in canonical/.",
+            "columns": ["time_s", "co2_frac"] + [
+                "theta_" + a.rstrip("*").lower() for a in mech.adsorbates],
+        },
+        "mass_spectrometer": {
+            "what": "INVENTED. The forward model the raw layer (raw/ms/) was generated "
+                    "with; the calibration records under calibrations/ carry the same "
+                    "numbers. No instrument is described.",
+            "sensor_model": "ms-relative-closure",
+            "relative_response": {species: a for _p, species, _mz, a in MS_CHANNELS},
+            "cracking": dict(MS_CRACKING),
+            "gain_counts_per_s": MS_GAIN_CPS,
+            "gain_drift_amplitude": MS_DRIFT_AMPLITUDE,
+            "gain_drift_period_s": MS_DRIFT_PERIOD_S,
+            "dwell_s": MS_DWELL_S,
+            "noise": "Poisson counts in one dwell, independent per mass and per scan",
+            "noise_seed": MS_NOISE_SEED,
+            "closure_bias": "the tool's fractions are the true ones divided by "
+                            "1 + cracking[CO->CO2] x response[CO] x x_CO / response[CO2]",
+            "calibrations": {"ms_sensitivity": sensitivity["calibration_id"],
+                             "ms_fragmentation": fragmentation["calibration_id"]},
+        },
     }
 
     for temperature in TEMPERATURES_K:
@@ -212,6 +396,11 @@ def build() -> dict[Path, str]:
                 sys.exit(f"{dataset_id}: peak CO conversion {conversion:.1%} exceeds "
                          f"{MAX_CONVERSION:.0%}; the gradientless reactor does not apply")
             observed = clean + rng.normal(scale=SIGMA_CO2, size=n_grid)
+            theta, theta_certificate = _integrate(10.0 ** log10k, y, DT, theta0)
+            theta = np.asarray(theta)
+            if not (theta.shape == (n_grid, len(mech.adsorbates))
+                    and float(theta_certificate) < 1e-6):
+                sys.exit(f"{dataset_id}: the coverage trajectory did not converge")
 
             times = np.arange(n_grid) * DT
             lines = ["co_time_s,co_frac,o2_time_s,o2_frac,co2_time_s,co2_frac"]
@@ -229,6 +418,76 @@ def build() -> dict[Path, str]:
                 "co2_mol_frac_min": float(clean.min()), "co2_mol_frac_max": float(clean.max()),
                 "signal_to_noise_peak": round(float(clean.max() / SIGMA_CO2), 1),
             }
+            lines = ["time_s,co2_frac," + ",".join(truth["trajectories"]["columns"][2:])]
+            for i in range(n_grid):
+                lines.append(f"{times[i]:.3f},{float(clean[i]):.10g},"
+                             + ",".join(f"{float(v):.10g}" for v in theta[i]))
+            files[Path("truth") / "trajectories" / f"{dataset_id}.csv"] = "\n".join(lines) + "\n"
+
+            # -- the raw layer: the same trajectory as a mass spectrometer would count it --
+            # The spectrometer sees what the canonical layer records: the feed CO and O2
+            # (the gradientless reactor does not deplete them), the outlet CO2, and helium
+            # as the balance. Its noise is drawn from its own generator, one per run, so
+            # the canonical layer's Gaussian draws above are untouched.
+            x = {"co": np.asarray(y[:, gas["CO"]], dtype=float),
+                 "o2": np.asarray(y[:, gas["O2"]], dtype=float),
+                 "co2": clean, "ar": np.zeros(n_grid)}
+            x["he"] = 1.0 - x["co"] - x["o2"] - x["co2"]
+            expected = ms_expected_rates(x, times)
+            ms_rng = np.random.default_rng([MS_NOISE_SEED, run_index])
+            run_index += 1
+            per_dwell = round(1.0 / MS_DWELL_S)
+            counts = {prefix: ms_rng.poisson(expected[prefix] * MS_DWELL_S)
+                      for prefix, _species, _mz, _a in MS_CHANNELS}
+            raw_id = f"{dataset_id}-ms-raw"
+            prefixes = [prefix for prefix, _species, _mz, _a in MS_CHANNELS]
+            lines = [",".join(f"{p}_time_s,{p}_cps" for p in prefixes)]
+            for i in range(n_grid):
+                t = f"{times[i]:.3f}"
+                lines.append(",".join(f"{t},{int(counts[p][i]) * per_dwell}" for p in prefixes))
+            raw_rel = Path("raw") / "ms" / f"{raw_id}.csv"
+            files[raw_rel] = "\n".join(lines) + "\n"
+            files[Path("manifests") / f"{raw_id}.json"] = json.dumps({
+                "schema_version": SCHEMA,
+                "dataset_id": raw_id,
+                "batch_id": BATCH_ID,
+                "lineage_id": f"synth-coox-{temperature:.0f}k",
+                "layer": "raw",
+                "status": "ok",
+                "autonomy_level": "A2",
+                "measurement_type": "prbs_kinetics",
+                "sample_id": SAMPLE_ID,
+                "instrument": {"model": "SIMULATED: five-mass quadrupole, pulse counting",
+                               "identifier": MS_INSTRUMENT, "site": "simulation"},
+                "channels": ms_channels(),
+                "files": [{"__FILE__": raw_rel.as_posix(), "rows": n_grid}],
+                "protocol": proto,
+                "time_base": {"kind": "per_channel", "dt_s": DT, "n_samples": n_grid,
+                              "t0_absent_reason": "Simulated: there is no wall clock."},
+                "reaction_system": "CO oxidation",
+                "catalyst_family": "synthetic",
+                "access_status": "public",
+                "license": "CC-BY-4.0",
+                # An inline record, not the bare id the canonical datasets carry:
+                # tcat-calibrate-ms builds the derived dataset's provenance by extending
+                # its input's, and needs a record there to extend.
+                "provenance": generator_provenance(
+                    raw_id, {"generator": "scripts/make_synthetic.py",
+                             "noise_seed": [MS_NOISE_SEED, run_index - 1]}),
+                "notes": "SYNTHETIC, not a measurement, and the instrument is INVENTED. Count "
+                         "rates a five-mass quadrupole would report for the run "
+                         f"{dataset_id}: the exact simulated mole fractions (feed CO and O2, "
+                         "outlet CO2, helium the balance) pushed forward through the sensor "
+                         "model ms-relative-closure with the response factors and cracking "
+                         "fractions of the two records under calibrations/, a gain that "
+                         "drifts sinusoidally, and Poisson noise on the counts of each dwell. "
+                         "Every constant is in truth/truth.json under mass_spectrometer. "
+                         f"This is not the source of canonical/{dataset_id}.csv, whose "
+                         "CO2 channel carries Gaussian noise drawn separately; both come "
+                         "from one integration. Calibrate it with tcat-calibrate-ms and "
+                         "sensor_model=ms-relative-closure.",
+            }, indent=2) + "\n"
+
             files[Path("manifests") / f"{dataset_id}.json"] = json.dumps({
                 "schema_version": SCHEMA,
                 "dataset_id": dataset_id,
@@ -260,6 +519,9 @@ def build() -> dict[Path, str]:
                          "surface starts clean at t = 0.",
             }, indent=2) + "\n"
 
+    for record in (sensitivity, fragmentation):
+        files[Path("calibrations") / f"{record['calibration_id']}.json"] = (
+            json.dumps(record, indent=2) + "\n")
     files[Path("truth") / "truth.json"] = json.dumps(truth, indent=2) + "\n"
     files[Path("truth") / "model-spec-co-ox-3step-lh.json"] = json.dumps(spec, indent=2) + "\n"
     files[Path("samples") / f"{SAMPLE_ID}.json"] = json.dumps({
@@ -287,9 +549,9 @@ def main() -> None:
                     help="write nothing; exit 1 if a committed file differs from what would be written")
     args = ap.parse_args()
     files = build()
-    # The manifests cite the CSV bytes, so the CSVs are settled first.
+    # The manifests cite the data files' bytes, so the data files are settled first.
     stale = []
-    for rel, text in sorted(files.items(), key=lambda kv: kv[0].parts[0] != "canonical"):
+    for rel, text in sorted(files.items(), key=lambda kv: kv[0].parts[0] == "manifests"):
         path = ROOT / rel
         if rel.parts[0] == "manifests":
             doc = json.loads(text)
