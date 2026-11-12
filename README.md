@@ -194,20 +194,23 @@ this container; here the generator writes the container directly, and compares i
 content, not by bytes, when it checks. `tcat-ingest --converter ir-spectra` then checks the
 container's structure against the dataset record and copies it into a store.
 
-Measured with the tools as of 2026-11-12 (ingest, absorbance, `tcat-peaks-ir`, then the
-band fit with its default `joint-spline` baseline), on both runs. Discovery under the
-default prominence floor (a fraction of the median saliency) passes eight candidates,
-the three bands and five noise peaks; with `count=bic` the comparison keeps exactly the
-three bands. With the floor a fraction of the largest saliency (`prominence_reference=max`)
-only the strong band passes on run a, and the strong band and a broad feature near the
-weak band on run b; the shoulder is never a candidate, so `count=bic` cannot add it. With
-the three bands found, the strong band's fitted area is 0.99 times its true area
-(correlation over all frames 0.9995) and its fitted centre follows the coverage at 17.9
-cm⁻¹ per monolayer (true: 18); the shoulder's is 0.97 times (correlation 0.98); the
-weak band's mean area during the run is within 4% of the truth, but in about ten of the
-24 clean-surface frames the absent band takes a broad shape and an area of up to 1.9 cm⁻¹,
-which a width box sized from a neighbour distance of about 170 cm⁻¹ allows. These are the numbers the
-data were built to expose; they are not claims of this repository.
+Measured with the tools as of 2026-11-12 (ingest, absorbance, `tcat-peaks-ir` with its
+defaults, then the band fit with its default `joint-spline` baseline), on both runs.
+Discovery under the default prominence floor (a fraction of the median saliency) passes
+eight candidates, the three bands and five noise peaks, and the default `count=bic` keeps
+exactly the three bands. With the floor a fraction of the largest saliency
+(`prominence_reference=max`) only the strong band passes on run a, and the strong band and
+a broad feature near the weak band on run b; the shoulder is never a candidate, so no count
+rule can add it. With the three bands found, over the frames of the run: the strong band's
+fitted area has a slope of 0.98 to 1.01 against its true area and a mean within 0.4% of
+it, and its fitted centre follows the coverage at 17.9 cm⁻¹ per monolayer (true: 18); the
+shoulder's mean area is 0.985 to 0.99 times the truth and the weak band's 0.96 to 0.97
+times, each scattering about its truth by about the area uncertainty the tool reports. On
+the clean-surface frames the absent weak band still takes an area: a median of 7% (run a)
+and 18% (run b) of its largest true area, about one reported standard deviation, and up to
+one to two times that area in single frames. These are the numbers the data were built to
+expose; they are not claims of this repository. The example campaign's notebook 4 states
+each of them as a claim checked on execution.
 
 ## What the data can and cannot determine
 
