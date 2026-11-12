@@ -49,8 +49,8 @@ from pathlib import Path
 import numpy as np
 
 from tcat_data import ManifestEntry, make_artifact_id
-from tcat_fit.fit import physical_log10_scale
 from tcat_kinetics import integrate, mechanism, waveform
+from tcat_kinetics.scale import physical_log10_scale
 from tcat_spectra.container import SpectralArrays, channel_documents, read_spectra, write_spectra
 
 ROOT = Path(__file__).resolve().parent.parent
