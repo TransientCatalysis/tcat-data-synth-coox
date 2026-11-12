@@ -138,9 +138,9 @@ container's structure against the dataset record and copies it into a store.
 
 Run through the tools, the area of the band is proportional to the coverage it was
 generated from: the correlation over all frames is above 0.9998 for either run. The
-constant of proportionality depends on the baseline assumed in the band fit. With the
-default `rubberband` baseline it is 0.92 of the true scale, because a lower envelope
-removes the band's Lorentzian wings; with `joint-spline` it is 1.00. The worked check is
+constant of proportionality depends on the baseline assumed in the band fit. With
+`joint-spline`, the band fit's default, it is 1.00 of the true scale; with `rubberband` it
+is 0.92, because a lower envelope removes the band's Lorentzian wings. The worked check is
 notebook 4 of the campaign.
 
 ## What the data can and cannot determine
