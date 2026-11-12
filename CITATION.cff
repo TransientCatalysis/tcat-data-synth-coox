@@ -2,7 +2,10 @@ cff-version: 1.2.0
 message: "If you use this dataset, please cite it as below."
 title: "Synthetic PRBS CO-oxidation data, simulated from a known three-step microkinetic model -- transient kinetics spoke"
 abstract: >-
-  Synthetic PRBS CO-oxidation data, simulated from a known three-step microkinetic model. Replace this with what was measured, on what system, by what method.
+  Synthetic PRBS CO-oxidation data, simulated from a known three-step microkinetic model:
+  outlet mole fractions, the mass-spectrometer counts of an invented instrument, and
+  transient IR spectra of an invented spectrometer, with the constants that produced
+  them. Nothing was measured.
 type: dataset
 version: 0.1.0
 date-released: "2026-11-11"

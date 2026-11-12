@@ -1,6 +1,6 @@
 # Instrument-native binaries must never be committed. Convert at ingestion.
-# These patterns are a safety net, not the rule -- the rule is in raw/README.md,
-# and it applies to formats nobody has thought of yet.
+# These patterns are a safety net, not the rule -- the rule is the data standard's
+# (convert at ingestion), and it applies to formats nobody has thought of yet.
 *.spa
 *.spc
 *.opus
@@ -16,12 +16,9 @@
 *.nxs
 *.mat
 
-# Derived data is regenerable by definition. Commit it only when a figure depends
-# on it, or when regenerating it is expensive enough that the bytes are worth it.
-derived/**/*.csv
-derived/**/*.zarr/
-!derived/README.md
-!derived/.gitkeep
+# Derived data is regenerable by definition, and this spoke commits none: the
+# calibrated traces and fits live in an artifact store.
+derived/
 
 # Python and editor debris
 __pycache__/
