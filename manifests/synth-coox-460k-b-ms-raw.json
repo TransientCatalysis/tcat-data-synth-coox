@@ -193,7 +193,10 @@
       "feed_mol_frac": {
         "O2": 0.1
       },
-      "catalyst_mass_g": 0.005
+      "catalyst_mass_g": 0.005,
+      "bed": {
+        "site_density_umol_per_g": 4.0
+      }
     },
     "time_base": {
       "dt_s": 0.05,

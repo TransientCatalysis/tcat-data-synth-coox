@@ -93,8 +93,8 @@
   },
   "files": [
     {
-      "sha256": "045251bbf52157a51156a12b57dae5269b6dffdace667621db6100daa76e74dc",
-      "size_bytes": 347566,
+      "sha256": "884078852d5aeb8a15e76c6420851fbf6e92a0836c7623599bed6fc6649e7ae3",
+      "size_bytes": 302193,
       "format": "csv",
       "path": "canonical/synth-coox-450k-b.csv",
       "rows": 5040,
@@ -128,7 +128,10 @@
       "feed_mol_frac": {
         "O2": 0.1
       },
-      "catalyst_mass_g": 0.005
+      "catalyst_mass_g": 0.005,
+      "bed": {
+        "site_density_umol_per_g": 4.0
+      }
     },
     "time_base": {
       "dt_s": 0.05,

@@ -30,45 +30,50 @@
     "k3",
     "k_3"
   ],
-  "log10_scale": -3.5702993863548373,
+  "log10_scale": -3.57029938635,
   "log10_scale_meaning": "log10 of sites per total molar flow (catalyst mass x site density / flow); observed CO2 fraction = scale x rate per site",
   "site_density_umol_per_g": 4.0,
   "sigma_co2_mol_frac": 5e-06,
   "noise_seed": 20261111,
   "solver": "sdirk2-damped-20x40",
+  "precision": "every float in this spoke's generated files is written at 12 significant digits; every quantity is rounded to that before anything is computed from it (the feed before it is integrated, the coverage before it is turned into spectra)",
+  "newton_certificate": {
+    "threshold": 1e-06,
+    "applies_to": "every integration: the outlet rate and the coverages of every run; a run is written only when its worst Newton residual is below it"
+  },
   "per_temperature": {
     "440": {
       "log10_constants": {
-        "k1": 12.96228,
-        "k_1": 10.408029,
-        "k2": 1.725865,
-        "k_2": -13.02694,
-        "k3": 4.371749,
-        "k_3": -13.67982
+        "k1": 12.9622799298,
+        "k_1": 10.4080287131,
+        "k2": 1.7258653846,
+        "k_2": -13.0269398491,
+        "k3": 4.37174893195,
+        "k_3": -13.6798202049
       },
-      "log10_K1": 2.554251
+      "log10_K1": 2.5542512167
     },
     "450": {
       "log10_constants": {
-        "k1": 12.97204,
-        "k_1": 10.47455,
-        "k2": 1.985323,
-        "k_2": -12.439642,
-        "k3": 4.572409,
-        "k_3": -13.078014
+        "k1": 12.9720397671,
+        "k_1": 10.4745496886,
+        "k2": 1.98532332289,
+        "k_2": -12.4396417945,
+        "k3": 4.57240945808,
+        "k_3": -13.078013698
       },
-      "log10_K1": 2.49749
+      "log10_K1": 2.49749007855
     },
     "460": {
       "log10_constants": {
-        "k1": 12.981585,
-        "k_1": 10.538388,
-        "k2": 2.23371,
-        "k_2": -11.877669,
-        "k3": 4.764555,
-        "k_3": -12.502163
+        "k1": 12.981585085,
+        "k_1": 10.538388269,
+        "k2": 2.23371030263,
+        "k_2": -11.8776686165,
+        "k3": 4.76455543488,
+        "k_3": -12.50216287
       },
-      "log10_K1": 2.443197
+      "log10_K1": 2.44319681598
     }
   },
   "runs": {
@@ -76,65 +81,65 @@
       "temperature_K": 440.0,
       "lfsr_seed": 1,
       "bit_period_s": 2.0,
-      "newton_residual_max": 2.8742689829333423e-07,
+      "newton_certificate_passed": true,
       "peak_co_conversion": 0.01362,
       "co2_mol_frac_min": 0.0,
-      "co2_mol_frac_max": 0.0001362284852149702,
+      "co2_mol_frac_max": 0.000136228485215,
       "signal_to_noise_peak": 27.2
     },
     "synth-coox-440k-b": {
       "temperature_K": 440.0,
       "lfsr_seed": 5,
       "bit_period_s": 4.0,
-      "newton_residual_max": 2.9402805921170487e-07,
+      "newton_certificate_passed": true,
       "peak_co_conversion": 0.01362,
       "co2_mol_frac_min": 0.0,
-      "co2_mol_frac_max": 0.0001362284852149702,
+      "co2_mol_frac_max": 0.000136228485215,
       "signal_to_noise_peak": 27.2
     },
     "synth-coox-450k-a": {
       "temperature_K": 450.0,
       "lfsr_seed": 1,
       "bit_period_s": 2.0,
-      "newton_residual_max": 2.8506319981148747e-07,
+      "newton_certificate_passed": true,
       "peak_co_conversion": 0.03028,
       "co2_mol_frac_min": 0.0,
-      "co2_mol_frac_max": 0.0003028095244703534,
+      "co2_mol_frac_max": 0.00030280952447,
       "signal_to_noise_peak": 60.6
     },
     "synth-coox-450k-b": {
       "temperature_K": 450.0,
       "lfsr_seed": 5,
       "bit_period_s": 4.0,
-      "newton_residual_max": 2.845592512337772e-07,
+      "newton_certificate_passed": true,
       "peak_co_conversion": 0.03028,
       "co2_mol_frac_min": 0.0,
-      "co2_mol_frac_max": 0.0003028095244703534,
+      "co2_mol_frac_max": 0.00030280952447,
       "signal_to_noise_peak": 60.6
     },
     "synth-coox-460k-a": {
       "temperature_K": 460.0,
       "lfsr_seed": 1,
       "bit_period_s": 2.0,
-      "newton_residual_max": 6.058852253533352e-07,
+      "newton_certificate_passed": true,
       "peak_co_conversion": 0.06466,
       "co2_mol_frac_min": 0.0,
-      "co2_mol_frac_max": 0.0006466300508885339,
+      "co2_mol_frac_max": 0.000646630050889,
       "signal_to_noise_peak": 129.3
     },
     "synth-coox-460k-b": {
       "temperature_K": 460.0,
       "lfsr_seed": 5,
       "bit_period_s": 4.0,
-      "newton_residual_max": 3.0851571356227257e-07,
+      "newton_certificate_passed": true,
       "peak_co_conversion": 0.06466,
       "co2_mol_frac_min": 0.0,
-      "co2_mol_frac_max": 0.0006466300508885339,
+      "co2_mol_frac_max": 0.000646630050889,
       "signal_to_noise_peak": 129.3
     }
   },
   "trajectories": {
-    "what": "truth/trajectories/<dataset_id>.csv: the noise-free outlet CO2 fraction and the coverages of the same integration, on the 50 ms grid, to ten significant figures. The CO and O2 fractions are exact in canonical/.",
+    "what": "truth/trajectories/<dataset_id>.csv: the noise-free outlet CO2 fraction and the coverages of the same integration, on the 50 ms grid, to twelve significant figures. The CO and O2 fractions are exact in canonical/.",
     "columns": [
       "time_s",
       "co2_frac",
@@ -179,37 +184,101 @@
     "frame_time": "time_s = (frame - lead_in_frames) x frame_period_s; coverage is zero before t = 0 and the simulated CO* coverage at that instant after",
     "wavenumbers_cm1": {
       "first": 2190.0,
-      "last": 1950.0,
+      "last": 1790.0,
       "step": 2.0
     },
-    "band": {
-      "species": "CO*",
-      "centre_cm1": 2072.0,
-      "fwhm_cm1": 24.0,
-      "profile": "pseudo_voigt",
-      "eta": 0.5,
-      "area_per_monolayer_cm1": 2.0,
-      "area": "area_per_monolayer_cm1 x coverage; centre and width do not move"
+    "extinction_cm1_per_monolayer": 2.0,
+    "populations": {
+      "what": "how the CO* coverage theta splits; the three add up to theta",
+      "atop_edge": "edge_sites x [1 - (1 - theta)^2], edge_sites = 0.15: a fixed share of the sites that fills ahead of the terraces",
+      "bridge": "bridge_share x theta, bridge_share = 0.1",
+      "atop_terrace": "theta - atop_edge - bridge",
+      "edge_sites": 0.15,
+      "bridge_share": 0.1
     },
+    "bands": [
+      {
+        "name": "atop_terrace",
+        "species": "CO*",
+        "population": "atop_terrace",
+        "centre_cm1": "2058.0 + 18.0 x theta",
+        "centre_at_zero_coverage_cm1": 2058.0,
+        "centre_shift_cm1_per_monolayer": 18.0,
+        "fwhm_cm1": 24.0,
+        "profile": "pseudo_voigt",
+        "eta": 0.5,
+        "area_cm1": "extinction_cm1_per_monolayer x theta_atop_terrace"
+      },
+      {
+        "name": "atop_edge",
+        "species": "CO*",
+        "population": "atop_edge",
+        "centre_cm1": 2034.0,
+        "fwhm_cm1": 30.0,
+        "profile": "pseudo_voigt",
+        "eta": 0.5,
+        "area_cm1": "extinction_cm1_per_monolayer x theta_atop_edge"
+      },
+      {
+        "name": "bridge",
+        "species": "CO*",
+        "population": "bridge",
+        "centre_cm1": 1870.0,
+        "fwhm_cm1": 40.0,
+        "profile": "pseudo_voigt",
+        "eta": 0.5,
+        "area_cm1": "extinction_cm1_per_monolayer x theta_bridge"
+      }
+    ],
+    "bands_note": "atop_terrace is the strong band and moves with the total coverage (dipole coupling); atop_edge is a shoulder on its low-wavenumber side; bridge is weak and well separated. Widths never change. Every frame's populations, areas and the terrace band's centre are in truth/ir-frames/<dataset_id>.csv.",
     "baseline": {
       "form": "offset + tilt x u + bowl x u^2, u = (nu - pivot) / scale; offset and tilt grow linearly from the first frame to the last",
-      "pivot_cm1": 2070.0,
-      "scale_cm1": 120.0,
+      "pivot_cm1": 1990.0,
+      "scale_cm1": 200.0,
       "offset_start": 0.004,
       "offset_growth": 0.006,
       "tilt_growth": 0.003,
       "bowl": 0.002
     },
-    "reference": {
-      "form": "a + b cos(pi (nu - nu0) / span), no noise",
+    "light": {
+      "form": "a + b cos(pi (nu - nu0) / span): the single beam with nothing adsorbed, before noise",
       "a": 0.62,
       "b": 0.1,
       "nu0_cm1": 2070.0,
       "span_cm1": 400.0
     },
-    "sigma_intensity": 0.0002,
+    "noise": {
+      "intensity": "light x 10^(-absorbance) x (1 + delta_t + gamma_t u) + detector noise, then rounded to 5 decimals",
+      "detector": {
+        "what": "white per resolution element, smoothed on the sampled grid by a Gaussian instrument line shape of FWHM resolution_cm1, scaled to sigma_intensity per point; independent between frames",
+        "resolution_cm1": 4.0,
+        "sigma_intensity": 0.00035
+      },
+      "throughput_wander": {
+        "what": "delta_t (offset) and gamma_t (tilt, per unit u), each a stationary AR(1) series over frames; smooth along the axis, correlated in time. Every frame's values are in truth/ir-frames/<dataset_id>.csv",
+        "offset_sd": 0.001,
+        "tilt_sd": 0.0005,
+        "frame_to_frame_correlation": 0.9
+      },
+      "reference": {
+        "what": "the light plus the detector noise of reference_scans co-added frames (sigma_intensity / sqrt(reference_scans)), rounded like the frames; one reference for both runs",
+        "reference_scans": 16
+      }
+    },
     "printed_decimals": 5,
     "noise_seed": 20261113,
-    "reference_calibration": "cal-synth-ir1-reference-2026-11-11-5dc35d"
+    "reference_calibration": "cal-synth-ir1-reference-2026-11-11-245a09"
+  },
+  "generator_environment": {
+    "python": "3.11.14",
+    "platform": "Darwin arm64",
+    "numpy": "2.4.6",
+    "jax": "0.10.2",
+    "jaxlib": "0.10.2",
+    "scipy": "1.17.1",
+    "zarr": "3.1.6",
+    "tcat-kinetics": "0.2.0",
+    "tcat-spectra": "0.2.0",
+    "tcat-data-standard": "0.12.0"
   }
 }

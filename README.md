@@ -12,7 +12,7 @@ experimental data. The worked analysis is in
 
 | Path | What |
 |---|---|
-| `manifests/synth-coox-<T>k-<a\|b>.json` | Six dataset records: 440, 450 and 460 K, two PRBS runs each |
+| `manifests/synth-coox-<T>k-<a\|b>.json` | Six dataset records: 440, 450 and 460 K, two PRBS runs each. Each states the catalyst mass, flow and site density the simulation used, so a fit can compute the physical scale from the record |
 | `canonical/*.csv` | The traces: CO and O2 feed (exact) and outlet CO2 (with noise), in mole fractions |
 | `manifests/synth-coox-<T>k-<a\|b>-ms-raw.json` | Six more dataset records: the same runs as a mass spectrometer would count them |
 | `canonical/*-ms-raw.csv` | Count rates of five masses (He, CO, O2, Ar, CO2) in counts/s, with counting noise |
@@ -23,9 +23,9 @@ experimental data. The worked analysis is in
 | `samples/SYNTH-LH3.json` | The model catalyst the runs share |
 | `truth/truth.json` | The energies, the constants at each temperature, the scale and the noise that produced the data, and the invented instrument |
 | `truth/trajectories/*.csv` | Per run, the noise-free outlet CO2 fraction and the coverages of CO* and O* |
-| `truth/ir-frames/*.csv` | Per IR frame, its time, the CO* coverage and the band area the spectra were generated with |
+| `truth/ir-frames/*.csv` | Per IR frame: its time, the CO* coverage, how it splits into the three adsorbed-CO populations, each band's area, the strong band's centre, and the throughput wander |
 | `truth/model-spec-co-ox-3step-lh.json` | The mechanism as a `model-spec` |
-| `scripts/make_synthetic.py` | The generator. `--check` fails if a committed file would change |
+| `scripts/make_synthetic.py` | The generator, and the only writer of every directory above. `--check` fails if a committed file would change or a file it does not write is present |
 
 ## The model
 
@@ -51,7 +51,9 @@ That paper has no PRBS experiment; the conditions here were chosen for this spok
   with a 1 s first-order lag; O2 at 10%; balance He; 50 ms sampling.
 - Run `a` uses 2 s bits (126 s), run `b` 4 s bits (252 s), with different register seeds.
 - 5 mg of catalyst at 4 µmol sites/g in 100 sccm, which sets the scale between the rate
-  per site and the outlet CO2 fraction to 10^−3.57.
+  per site and the outlet CO2 fraction to 10^−3.57. Each record states all three
+  (`protocol.base_conditions.catalyst_mass_g`, `.total_flow_sccm` and
+  `.bed.site_density_umol_per_g`), so a fit can take that scale from the record.
 - Gaussian noise of 5e-6 mole fraction on CO2 only. Peak signal-to-noise is 27 at 440 K,
   61 at 450 K and 129 at 460 K.
 - Peak CO conversion is 1.4%, 3.0% and 6.5%. The generator refuses any run above 10%,
@@ -111,37 +113,101 @@ worked check is notebook 3 of the campaign.
 
 The two runs at 450 K are also written as transient infrared spectra, so that
 `tcat-calibrate-ir` and `tcat-peaks-ir` have something to work on and their output can be
-checked. One spectrum per second; one band of adsorbed CO whose integrated area is a
-constant times the CO* coverage of the same integration; a baseline that drifts; Gaussian
-noise. The 24 frames before t = 0 show the clean surface.
+checked. One single-beam spectrum per second, 2190 to 1790 cm⁻¹; the 24 frames before
+t = 0 show the clean surface, and are the replicates a noise estimate is read from.
+
+The layer is built to be a fair test of band discovery, not an easy one: a strong band,
+a shoulder on it, a weak band elsewhere, a baseline that drifts, and noise that is
+correlated along the wavenumber axis and between frames.
+
+**Three bands of adsorbed CO.** The simulated CO* coverage θ is split into three
+populations, and each population has one band whose integrated area is the same
+extinction scale times that population's coverage, so the three areas add up to the scale
+times θ:
+
+| Band | Population | Centre (cm⁻¹) | FWHM (cm⁻¹) | Coverage |
+|---|---|---|---|---|
+| strong | CO atop on terrace sites | 2058 + 18 θ (2072 at θ = 0.78) | 24 | θ − edge − bridge |
+| shoulder | CO atop on edge sites | 2034 | 30 | 0.15 × [1 − (1 − θ)²] |
+| weak | bridge-bonded CO | 1870 | 40 | 0.10 × θ |
+
+- The edge sites are a fixed 15% of the sites and fill ahead of the terraces: their
+  occupancy is 1 − (1 − θ)², twice the coverage at low coverage and full at a monolayer.
+  That stands in for stronger binding at low-coordinated sites in the simplest form that
+  saturates. During a run (θ between 0.76 and 0.90) the shoulder's area barely moves
+  (5%) while the strong band's moves by 23%, so the two are not proportional to each
+  other.
+- The strong band moves to higher wavenumber with the coverage, by 18 cm⁻¹ per
+  monolayer, as dipole coupling moves a real atop-CO band; 2.6 cm⁻¹ over a run.
+  The band fit fits each band's centre per frame, so the shift is recoverable. The other
+  two bands stay put, and no band changes width.
+- During a run the shoulder holds 22-26% of the strong band's area and the weak band
+  14%; their peak heights are 20% and 8% of the strong band's. The shoulder sits
+  38 cm⁻¹ below the strong band and is only partly resolved: in the mean spectrum the
+  dip between them is 2% of the strong band's height.
+
+**The noise**, in three parts, at levels chosen to be of the order of a rapid-scan
+DRIFTS or transmission experiment at 4 cm⁻¹ resolution and one spectrum per second
+(invented, but plausible; no number here was read from a measurement):
+
+- *Detector noise*, white per resolution element. On the 2 cm⁻¹ grid it is smoothed by
+  the instrument line shape (a Gaussian of 4 cm⁻¹ FWHM), so neighbouring points correlate
+  by 0.70 and points two apart by 0.25. Its standard deviation is 3.5e-4 of the
+  single-beam intensity per point, 2.1e-4 to 2.7e-4 in absorbance across the window.
+  Independent between frames.
+- *Throughput wander*: each frame's intensity is multiplied by (1 + δ + γ u), u running
+  from −1 to 1 across the window. The offset δ and the tilt γ each follow an AR(1) series
+  from frame to frame (correlation 0.9, an e-folding time of about 9.5 s; standard
+  deviations 1e-3 and 5e-4) -- the slow, smooth changes that sample temperature, purge and
+  source bring. It is smooth along the axis and correlated in time, so a noise estimate
+  from differences of consecutive frames sees only a little of it.
+- *The reference* is measured once, with 16 times the scans of a frame: the same detector
+  noise at a quarter of the level, shared by every frame of both runs.
+
+Every number is rounded to five decimals, as an export would print it.
 
 **The sample's spectrum and the spectrometer are invented.** None of these numbers was
 measured, and none is taken from a real catalyst or instrument:
 
 | Invented constant | Value |
 |---|---|
-| Band centre, width (FWHM) | 2072 cm⁻¹, 24 cm⁻¹; neither moves with coverage |
-| Band shape | pseudo-Voigt, half Gaussian and half Lorentzian |
-| Band area at full coverage (the "extinction scale") | 2.0 cm⁻¹ of integrated absorbance |
-| Baseline | 0.004 rising to 0.010 absorbance, a tilt growing to 0.003 and a bowl of 0.002 across 120 cm⁻¹ |
-| Reference single-beam spectrum | 0.62 + 0.10 cos(π (ν − 2070) / 400), no noise |
-| Noise | Gaussian, 2e-4 on the single-beam intensity, then rounding to five decimals |
-| Window and sampling | 2190 to 1950 cm⁻¹ in steps of 2 cm⁻¹; one frame per second, taken at the frame's instant |
+| Extinction scale (every population) | 2.0 cm⁻¹ of integrated absorbance per monolayer |
+| Edge-site share; bridge share of the CO* | 0.15 of the sites; 0.10 of the CO* |
+| Strong band | 2058 + 18 θ cm⁻¹, FWHM 24 cm⁻¹ |
+| Shoulder | 2034 cm⁻¹, FWHM 30 cm⁻¹ |
+| Weak band | 1870 cm⁻¹, FWHM 40 cm⁻¹ |
+| Band shape | pseudo-Voigt, half Gaussian and half Lorentzian, for every band |
+| Baseline | 0.004 rising to 0.010 absorbance, a tilt growing to 0.003 and a bowl of 0.002, with u = (ν − 1990)/200 |
+| Light (no sample, no noise) | 0.62 + 0.10 cos(π (ν − 2070) / 400) |
+| Detector noise | 3.5e-4 of the intensity per point; 4 cm⁻¹ Gaussian line shape |
+| Throughput wander | offset sd 1e-3, tilt sd 5e-4, frame-to-frame correlation 0.9 |
+| Reference | 16 times the scans of a frame |
+| Window and sampling | 2190 to 1790 cm⁻¹ in steps of 2 cm⁻¹; one frame per second, taken at the frame's instant; five decimals |
 
-All of them are recorded in `truth/truth.json` under `infrared`, and each dataset record
-and the calibration record say they are invented.
+All of them are recorded in `truth/truth.json` under `infrared`, the generator's
+constants block carries each with its reason, and each dataset record and the
+calibration record say they are invented. Every frame's populations, band areas,
+strong-band centre and throughput wander are in `truth/ir-frames/`.
 
 There is no instrument export behind the containers. A measured spoke converts one into
 this container; here the generator writes the container directly, and compares it by
 content, not by bytes, when it checks. `tcat-ingest --converter ir-spectra` then checks the
 container's structure against the dataset record and copies it into a store.
 
-Run through the tools, the area of the band is proportional to the coverage it was
-generated from: the correlation over all frames is above 0.9998 for either run. The
-constant of proportionality depends on the baseline assumed in the band fit. With
-`joint-spline`, the band fit's default, it is 1.00 of the true scale; with `rubberband` it
-is 0.92, because a lower envelope removes the band's Lorentzian wings. The worked check is
-notebook 4 of the campaign.
+Measured with the tools as of 2026-11-12 (ingest, absorbance, `tcat-peaks-ir`, then the
+band fit with its default `joint-spline` baseline), on both runs. Discovery under the
+default prominence floor (a fraction of the median saliency) passes eight candidates,
+the three bands and five noise peaks; with `count=bic` the comparison keeps exactly the
+three bands. With the floor a fraction of the largest saliency (`prominence_reference=max`)
+only the strong band passes on run a, and the strong band and a broad feature near the
+weak band on run b; the shoulder is never a candidate, so `count=bic` cannot add it. With
+the three bands found, the strong band's fitted area is 0.99 times its true area
+(correlation over all frames 0.9995) and its fitted centre follows the coverage at 17.9
+cm⁻¹ per monolayer (true: 18); the shoulder's is 0.97 times (correlation 0.98); the
+weak band's mean area during the run is within 4% of the truth, but in about ten of the
+24 clean-surface frames the absent band takes a broad shape and an area of up to 1.9 cm⁻¹,
+which a width box sized from a neighbour distance of about 170 cm⁻¹ allows. These are the numbers the
+data were built to expose; they are not claims of this repository.
 
 ## What the data can and cannot determine
 
@@ -159,13 +225,28 @@ pip install "git+https://github.com/TransientCatalysis/tcat-data-standard.git"
 tcat-validate all .
 ```
 
-Regenerating needs the kinetics library, `tcat-fit` and `tcat-spectra` with its `fit`
-extra (see the campaign's `toolchain.txt`).
-The script is the only writer of the data files, the records and `truth/`:
+### Regenerating
+
+`scripts/make_synthetic.py` is the only writer of `canonical/`, `calibrations/`,
+`manifests/`, `samples/` and `truth/`. It needs the kinetics library and `tcat-spectra`
+with its `fit` extra, installed from the lines of the example campaign's `toolchain.txt`
+(not `tcat-fit`):
 
 ```bash
-python scripts/make_synthetic.py --check
+python scripts/make_synthetic.py            # rewrite every generated file
+python scripts/make_synthetic.py --check    # write nothing; fail if anything would change
 ```
+
+**Every float is written at 12 significant digits**, and every quantity is rounded to that
+precision before anything is computed from it: the feed before it is integrated, the
+outlet CO2 and the coverages before the counts and the spectra are drawn from them. So the
+files do not depend on the last bits of one machine's arithmetic. `--check` compares text
+exactly and numbers to one unit in the twelfth significant digit, and it also fails when a
+generated directory holds a file the script does not write (a dataset that was renamed, a
+calibration whose id changed). `truth.json` records the integrations' Newton certificate
+as a threshold and a verdict, and the versions of Python, numpy, jax and the tcat libraries
+that wrote the committed files (`generator_environment`); `--check` reports a different
+environment and does not fail on it. CI runs `--check` on every push.
 
 ## Licence and citation
 

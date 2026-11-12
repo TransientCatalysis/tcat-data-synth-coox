@@ -34,10 +34,20 @@ counts, single-beam intensities -- are exactly what the canonical layer is for. 
 record describes an instrument file as produced, and no instrument produced anything here.
 
 THE INFRARED SPECTROMETER is invented too. The two runs at `IR_TEMPERATURE_K` are also
-written as transient IR: single-beam spectra, one per second, in which one band of
-adsorbed CO has an area proportional to the simulated CO* coverage, on a drifting
-baseline, with Gaussian noise. The band's position, width and strength, the baseline and
-the reference spectrum are chosen here and describe no sample and no instrument.
+written as transient IR: single-beam spectra, one per second, of adsorbed CO in three
+populations -- atop on terraces, atop on edge sites, bridge-bonded -- each a band whose
+integrated area is one extinction scale times that population's coverage, on a drifting
+baseline, with noise correlated along the wavenumber axis and between frames. How the
+simulated CO* coverage splits into the three populations, the bands' positions, widths
+and strengths, the baseline, the reference spectrum and the noise are chosen here and
+describe no sample and no instrument.
+
+PRECISION. Every float this script writes is written at 12 significant digits (`g12`),
+and every quantity it writes is rounded to that precision BEFORE anything downstream is
+computed from it, so the files never depend on the last bits of one machine's
+arithmetic. `--check` therefore compares numbers to one unit in the twelfth significant
+digit (and text exactly), and fails on any file in a generated directory that this
+script does not write.
 """
 from __future__ import annotations
 
@@ -115,26 +125,99 @@ MS_DWELL_S = 0.01                # per mass: five masses in one 50 ms scan
 MS_NOISE_SEED = 20261112
 
 # --- the infrared spectrometer: every number in this block is INVENTED ---------------
-# One band, a pseudo-Voigt of fixed centre and width whose integrated area is
-# IR_BAND_AREA_PER_MONOLAYER x the CO* coverage. A real band shifts and broadens with
-# coverage; this one does not, so that area against coverage is a clean test.
+# Plausible for transient DRIFTS or transmission FTIR of CO on a supported metal, and
+# taken from no file and no instrument. Three populations of adsorbed CO, each a
+# pseudo-Voigt band whose integrated area is IR_EXTINCTION x that population's coverage
+# (one extinction scale for every CO*, so the three areas add up to IR_EXTINCTION x the
+# CO* coverage). How the coverage splits:
+#   edge (atop on low-coordinated sites): IR_EDGE_SITES x [1 - (1 - theta)^2] -- a fixed
+#       share of the sites that fills ahead of the terraces (twice the coverage at low
+#       coverage, full at a full monolayer), standing in for stronger binding there;
+#   bridge: IR_BRIDGE_SHARE x theta, a fixed share of the CO*;
+#   terrace (atop on terraces): the rest.
+# The terrace band moves to higher wavenumber with the total coverage (dipole coupling);
+# the other two stay put. Widths do not change.
 IR_INSTRUMENT = "SYNTH-IR-1"
+IR_INSTRUMENT_MODEL = "SIMULATED: rapid-scan FTIR, 4 cm-1 resolution, one spectrum per second"
 IR_TEMPERATURE_K = 450.0
 IR_FRAME_PERIOD_S = 1.0          # one spectrum per second, taken at the frame's instant
 IR_LEAD_IN_FRAMES = 24           # frames before t = 0: clean surface, the replicates the noise is read from
-IR_WAVENUMBERS = (2190.0, 1950.0, 2.0)     # first, last, step in cm-1; descending, as exported
-IR_BAND_CENTRE = 2072.0          # cm-1
-IR_BAND_FWHM = 24.0              # cm-1
-IR_BAND_ETA = 0.5                # pseudo-Voigt mixing: eta Gaussian + (1 - eta) Lorentzian
-IR_BAND_AREA_PER_MONOLAYER = 2.0  # integrated absorbance (cm-1) at full coverage: the "extinction scale"
+IR_WAVENUMBERS = (2190.0, 1790.0, 2.0)     # first, last, step in cm-1; descending, as exported
+IR_EXTINCTION = 2.0              # integrated absorbance (cm-1) per monolayer of CO*, every population
+IR_EDGE_SITES = 0.15             # share of all sites that are edge sites
+IR_BRIDGE_SHARE = 0.10           # share of the CO* that is bridge-bonded
+IR_BANDS = (                     # (population, centre at zero coverage, shift per monolayer, FWHM, eta)
+    ("atop_terrace", 2058.0, 18.0, 24.0, 0.5),   # 2072 cm-1 at a coverage of 0.78
+    ("atop_edge", 2034.0, 0.0, 30.0, 0.5),       # a shoulder on the terrace band's low side
+    ("bridge", 1870.0, 0.0, 40.0, 0.5),          # weak and well separated
+)
 IR_REFERENCE = (0.62, 0.10, 2070.0, 400.0)  # I0 = a + b cos(pi (nu - nu0) / span)
-IR_BASELINE_PIVOT = (2070.0, 120.0)         # u = (nu - 2070) / 120
+IR_BASELINE_PIVOT = (1990.0, 200.0)         # u = (nu - 1990) / 200, -1 to 1 across the window
 IR_BASELINE_OFFSET = (0.004, 0.006)         # absorbance: start, and growth over the run
 IR_BASELINE_TILT = 0.003                    # absorbance per unit u, grown linearly over the run
 IR_BASELINE_BOWL = 0.002                    # absorbance per u^2, constant
-IR_SIGMA_INTENSITY = 2.0e-4      # Gaussian, on the single-beam intensity
+# The noise, in three parts:
+#   detector noise: white per resolution element at 4 cm-1 resolution, so on the 2 cm-1
+#       grid it is smoothed by the instrument line shape (a Gaussian of that FWHM) and
+#       neighbouring points correlate (0.7 at one step); IR_SIGMA_INTENSITY per point;
+#   throughput wander: each frame's intensity is multiplied by (1 + delta + gamma u), an
+#       offset and a tilt that each follow an AR(1) process from frame to frame (sample
+#       temperature, purge, source): smooth along the axis, correlated in time;
+#   the reference: measured once with IR_REFERENCE_SCANS times the scans of a frame, so
+#       its detector noise is IR_SIGMA_INTENSITY / sqrt(IR_REFERENCE_SCANS); every frame
+#       shares it.
+IR_RESOLUTION_CM1 = 4.0
+IR_SIGMA_INTENSITY = 3.5e-4      # single-beam intensity, per point (2.1e-4 to 2.7e-4 in absorbance)
+IR_WANDER_OFFSET_SD = 1.0e-3     # stationary sd of delta (fraction of the intensity)
+IR_WANDER_TILT_SD = 5.0e-4       # stationary sd of gamma, per unit u
+IR_WANDER_RHO = 0.9              # frame-to-frame correlation of both (an e-folding time of about 9.5 s)
+IR_REFERENCE_SCANS = 16
 IR_DECIMALS = 5                  # intensities are rounded as an export would print them
 IR_NOISE_SEED = 20261113
+
+
+#: Every generated float is written with this many significant digits, and every
+#: quantity is rounded to it before anything is computed from it.
+DIGITS = 12
+#: The Newton certificate every integration must pass; truth.json records the
+#: threshold and the verdict, not the residual (whose last digits are the machine's).
+NEWTON_THRESHOLD = 1e-6
+
+
+def g12(x) -> str:
+    """A float as text at DIGITS significant digits."""
+    return f"{float(x):.{DIGITS}g}"
+
+
+def q12(x):
+    """Round a float or an array to DIGITS significant digits (as a float or float array)."""
+    if np.ndim(x) == 0:
+        return float(g12(x))
+    a = np.asarray(x, dtype=float)
+    return np.array([float(g12(v)) for v in a.ravel()]).reshape(a.shape)
+
+
+def environment() -> dict:
+    """What wrote the committed files. `--check` reports a difference here and does not
+    fail on it: the check is about the numbers, which do not depend on these versions
+    at the stated precision; this says which versions produced the committed bytes."""
+    import importlib
+    import platform
+    from importlib.metadata import version
+
+    def of(distribution: str, module: str) -> str:
+        # The module's own __version__ first: an editable install's metadata keeps the
+        # version it was installed at, not the one its source now declares.
+        return getattr(importlib.import_module(module), "__version__", None) or version(distribution)
+
+    return {
+        "python": platform.python_version(),
+        "platform": f"{platform.system()} {platform.machine()}",
+        **{dist: of(dist, mod) for dist, mod in (
+            ("numpy", "numpy"), ("jax", "jax"), ("jaxlib", "jaxlib"), ("scipy", "scipy"),
+            ("zarr", "zarr"), ("tcat-kinetics", "tcat_kinetics"), ("tcat-spectra", "tcat_spectra"),
+            ("tcat-data-standard", "tcat_data"))},
+    }
 
 
 def log10_constants(temperature_K: float) -> np.ndarray:
@@ -195,6 +278,10 @@ def protocol(temperature_K: float, seed: int, bit_period_s: float, n_samples: in
             "total_flow_sccm": TOTAL_FLOW_SCCM, "carrier": "He",
             "feed_mol_frac": {"O2": O2_FEED},
             "catalyst_mass_g": CATALYST_MASS_G,
+            # The site density the simulation used, where the protocol schema gives it a
+            # field, so a fit can compute the physical scale from the record
+            # (tcat_kinetics.scale.record_log10_scale) instead of being told it.
+            "bed": {"site_density_umol_per_g": SITE_DENSITY_UMOL_PER_G},
         },
         "time_base": {"dt_s": DT, "n_samples": n_samples,
                       "t0_absent_reason": "Simulated: there is no wall clock."},
@@ -362,36 +449,92 @@ def ir_wavenumbers() -> np.ndarray:
     return first - step * np.arange(int(round((first - last) / step)) + 1)
 
 
-def ir_reference() -> np.ndarray:
+def ir_light() -> np.ndarray:
+    """The spectrometer's single-beam spectrum with nothing on the surface: no noise."""
     a, b, nu0, span = IR_REFERENCE
-    return np.round(a + b * np.cos(np.pi * (ir_wavenumbers() - nu0) / span), IR_DECIMALS)
+    return a + b * np.cos(np.pi * (ir_wavenumbers() - nu0) / span)
 
 
-def ir_frames(theta_co: np.ndarray, seed: list[int]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Frame times, the coverage at each frame, and the single-beam spectra.
+def ir_detector_noise(rng: np.random.Generator, n_frames: int, sigma: float) -> np.ndarray:
+    """Detector noise of `n_frames` spectra: white per resolution element, so on the
+    sampled grid it is white noise smoothed by the instrument line shape (a Gaussian of
+    FWHM IR_RESOLUTION_CM1), scaled back to `sigma` per point. Drawn past both ends of
+    the window so its edges are smoothed like its middle."""
+    step = IR_WAVENUMBERS[2]
+    width = IR_RESOLUTION_CM1 / (2.0 * np.sqrt(2.0 * np.log(2.0))) / step   # in samples
+    half = int(np.ceil(4.0 * width))
+    kernel = np.exp(-0.5 * (np.arange(-half, half + 1) / width) ** 2)
+    kernel /= np.sqrt(np.sum(kernel ** 2))                                   # unit variance out
+    n = len(ir_wavenumbers())
+    white = rng.normal(size=(n_frames, n + 2 * half))
+    return sigma * np.stack([np.convolve(row, kernel, mode="valid") for row in white])
+
+
+def ir_reference() -> np.ndarray:
+    """The measured reference: the light, plus the detector noise of IR_REFERENCE_SCANS
+    co-added frames, printed like every intensity. Shared by both runs."""
+    rng = np.random.default_rng([IR_NOISE_SEED, 1000])
+    noise = ir_detector_noise(rng, 1, IR_SIGMA_INTENSITY / np.sqrt(IR_REFERENCE_SCANS))[0]
+    return np.round(ir_light() + noise, IR_DECIMALS)
+
+
+def ir_ar1(rng: np.random.Generator, n: int, sd: float) -> np.ndarray:
+    """A stationary AR(1) series of length n: correlation IR_WANDER_RHO from one frame to the next."""
+    rho = IR_WANDER_RHO
+    out = np.empty(n)
+    out[0] = sd * rng.normal()
+    for k in range(1, n):
+        out[k] = rho * out[k - 1] + sd * np.sqrt(1.0 - rho ** 2) * rng.normal()
+    return out
+
+
+def ir_populations(theta: np.ndarray) -> dict[str, np.ndarray]:
+    """How the CO* coverage splits into the three populations the bands belong to."""
+    edge = IR_EDGE_SITES * (1.0 - (1.0 - theta) ** 2)
+    bridge = IR_BRIDGE_SHARE * theta
+    return {"atop_terrace": theta - edge - bridge, "atop_edge": edge, "bridge": bridge}
+
+
+def ir_centre(band: tuple, theta: np.ndarray) -> np.ndarray:
+    _name, centre0, shift, _fwhm, _eta = band
+    return centre0 + shift * theta
+
+
+def ir_frames(theta_co: np.ndarray, seed: list[int]) -> dict:
+    """Everything about one run's frames: times, coverage, populations, band areas and
+    centres, the throughput wander, and the single-beam spectra.
 
     Frame k is taken at t = (k - IR_LEAD_IN_FRAMES) x IR_FRAME_PERIOD_S. Before t = 0 the
     surface is clean (the simulation's initial state), so the lead-in frames are
-    replicates of the bare baseline. Absorbance = band x coverage + baseline; intensity =
-    reference x 10^(-absorbance) + noise, rounded.
+    replicates of the bare baseline. Absorbance = the three bands + the baseline;
+    intensity = light x 10^(-absorbance) x (1 + delta + gamma u) + detector noise, rounded.
     """
     every = int(round(IR_FRAME_PERIOD_S / DT))
     in_run = theta_co[::every]
     times = (np.arange(IR_LEAD_IN_FRAMES + len(in_run)) - IR_LEAD_IN_FRAMES) * IR_FRAME_PERIOD_S
     coverage = np.concatenate([np.zeros(IR_LEAD_IN_FRAMES), in_run])
+    populations = ir_populations(coverage)
     nu = ir_wavenumbers()
-    height = IR_BAND_AREA_PER_MONOLAYER * coverage / (pseudo_voigt_area(IR_BAND_ETA) * IR_BAND_FWHM)
     u = (nu - IR_BASELINE_PIVOT[0]) / IR_BASELINE_PIVOT[1]
     progress = np.arange(len(times)) / (len(times) - 1)
-    absorbance = (height[:, None] * pseudo_voigt(nu, IR_BAND_CENTRE, IR_BAND_FWHM, IR_BAND_ETA)[None, :]
-                  + (IR_BASELINE_OFFSET[0] + IR_BASELINE_OFFSET[1] * progress)[:, None]
+    absorbance = ((IR_BASELINE_OFFSET[0] + IR_BASELINE_OFFSET[1] * progress)[:, None]
                   + (IR_BASELINE_TILT * progress)[:, None] * u[None, :]
                   + IR_BASELINE_BOWL * u[None, :] ** 2)
-    a, b, nu0, span = IR_REFERENCE
-    reference = a + b * np.cos(np.pi * (nu - nu0) / span)      # unrounded: the light itself
-    noise = np.random.default_rng(seed).normal(scale=IR_SIGMA_INTENSITY, size=absorbance.shape)
-    intensity = np.round(reference[None, :] * 10.0 ** (-absorbance) + noise, IR_DECIMALS)
-    return times, coverage, intensity
+    areas, centres = {}, {}
+    for band in IR_BANDS:
+        name, _c0, _shift, fwhm, eta = band
+        areas[name] = IR_EXTINCTION * populations[name]
+        centres[name] = ir_centre(band, coverage)
+        height = areas[name] / (pseudo_voigt_area(eta) * fwhm)
+        absorbance = absorbance + height[:, None] * pseudo_voigt(nu[None, :], centres[name][:, None], fwhm, eta)
+    rng = np.random.default_rng(seed)
+    offset = ir_ar1(rng, len(times), IR_WANDER_OFFSET_SD)
+    tilt = ir_ar1(rng, len(times), IR_WANDER_TILT_SD)
+    wander = 1.0 + offset[:, None] + tilt[:, None] * u[None, :]
+    detector = ir_detector_noise(rng, len(times), IR_SIGMA_INTENSITY)
+    intensity = np.round(ir_light()[None, :] * 10.0 ** (-absorbance) * wander + detector, IR_DECIMALS)
+    return {"times": times, "coverage": coverage, "populations": populations, "areas": areas,
+            "centres": centres, "offset": offset, "tilt": tilt, "intensity": intensity}
 
 
 def ir_reference_csv() -> str:
@@ -409,7 +552,7 @@ def ir_calibration() -> dict:
             tool="cal", name="synth-ir1-reference", when=WHEN, tool_version="0", inputs=[],
             parameters={"generator": "scripts/make_synthetic.py", "reference_sha256": digest}),
         "schema_version": SCHEMA,
-        "instrument": {"model": "SIMULATED: transmission FTIR, one spectrum per second",
+        "instrument": {"model": IR_INSTRUMENT_MODEL,
                        "identifier": IR_INSTRUMENT, "site": "simulation"},
         "kind": "ir_reference",
         "owner": "nobody: a simulated instrument",
@@ -422,7 +565,8 @@ def ir_calibration() -> dict:
                          "schema requires of every entry."}},
             "determined_from": [],
             "notes": "INVENTED. The reference single-beam spectrum of the simulated "
-                     "spectrometer: a smooth curve, the same for both runs, with no noise.",
+                     "spectrometer, the same for both runs: a smooth curve plus the detector "
+                     f"noise of {IR_REFERENCE_SCANS} co-added frames, printed to five decimals.",
         }],
         "access_status": "public",
         "license": "CC-BY-4.0",
@@ -479,18 +623,26 @@ def build() -> dict[Path, str | SpectralArrays]:
         "steps": [{"equation": eq, "name": name, "Ea_forward_eV": ea, "dE_eV": de}
                   for eq, name, ea, de in STEPS],
         "constant_order": CONSTANTS,
-        "log10_scale": log10_scale,
+        "log10_scale": q12(log10_scale),
         "log10_scale_meaning": "log10 of sites per total molar flow (catalyst mass x site "
                                "density / flow); observed CO2 fraction = scale x rate per site",
         "site_density_umol_per_g": SITE_DENSITY_UMOL_PER_G,
         "sigma_co2_mol_frac": SIGMA_CO2,
         "noise_seed": NOISE_SEED,
         "solver": integrate.DEFAULT_SOLVER,
+        "precision": f"every float in this spoke's generated files is written at {DIGITS} "
+                     "significant digits; every quantity is rounded to that before anything "
+                     "is computed from it (the feed before it is integrated, the coverage "
+                     "before it is turned into spectra)",
+        "newton_certificate": {"threshold": NEWTON_THRESHOLD,
+                               "applies_to": "every integration: the outlet rate and the "
+                                             "coverages of every run; a run is written only "
+                                             "when its worst Newton residual is below it"},
         "per_temperature": {},
         "runs": {},
         "trajectories": {
             "what": "truth/trajectories/<dataset_id>.csv: the noise-free outlet CO2 fraction "
-                    "and the coverages of the same integration, on the 50 ms grid, to ten "
+                    "and the coverages of the same integration, on the 50 ms grid, to twelve "
                     "significant figures. The CO and O2 fractions are exact in canonical/.",
             "columns": ["time_s", "co2_frac"] + [
                 "theta_" + a.rstrip("*").lower() for a in mech.adsorbates],
@@ -523,19 +675,55 @@ def build() -> dict[Path, str | SpectralArrays]:
                           "zero before t = 0 and the simulated CO* coverage at that instant after",
             "wavenumbers_cm1": {"first": IR_WAVENUMBERS[0], "last": IR_WAVENUMBERS[1],
                                 "step": IR_WAVENUMBERS[2]},
-            "band": {"species": "CO*", "centre_cm1": IR_BAND_CENTRE, "fwhm_cm1": IR_BAND_FWHM,
-                     "profile": "pseudo_voigt", "eta": IR_BAND_ETA,
-                     "area_per_monolayer_cm1": IR_BAND_AREA_PER_MONOLAYER,
-                     "area": "area_per_monolayer_cm1 x coverage; centre and width do not move"},
+            "extinction_cm1_per_monolayer": IR_EXTINCTION,
+            "populations": {
+                "what": "how the CO* coverage theta splits; the three add up to theta",
+                "atop_edge": f"edge_sites x [1 - (1 - theta)^2], edge_sites = {IR_EDGE_SITES}: "
+                             "a fixed share of the sites that fills ahead of the terraces",
+                "bridge": f"bridge_share x theta, bridge_share = {IR_BRIDGE_SHARE}",
+                "atop_terrace": "theta - atop_edge - bridge",
+                "edge_sites": IR_EDGE_SITES, "bridge_share": IR_BRIDGE_SHARE,
+            },
+            "bands": [{"name": name, "species": "CO*", "population": name,
+                       "centre_cm1": (f"{c0} + {shift} x theta" if shift else c0),
+                       **({"centre_at_zero_coverage_cm1": c0,
+                           "centre_shift_cm1_per_monolayer": shift} if shift else {}),
+                       "fwhm_cm1": fwhm, "profile": "pseudo_voigt", "eta": eta,
+                       "area_cm1": f"extinction_cm1_per_monolayer x theta_{name}"}
+                      for name, c0, shift, fwhm, eta in IR_BANDS],
+            "bands_note": "atop_terrace is the strong band and moves with the total coverage "
+                          "(dipole coupling); atop_edge is a shoulder on its low-wavenumber "
+                          "side; bridge is weak and well separated. Widths never change. Every "
+                          "frame's populations, areas and the terrace band's centre are in "
+                          "truth/ir-frames/<dataset_id>.csv.",
             "baseline": {"form": "offset + tilt x u + bowl x u^2, u = (nu - pivot) / scale; offset "
                                  "and tilt grow linearly from the first frame to the last",
                          "pivot_cm1": IR_BASELINE_PIVOT[0], "scale_cm1": IR_BASELINE_PIVOT[1],
                          "offset_start": IR_BASELINE_OFFSET[0], "offset_growth": IR_BASELINE_OFFSET[1],
                          "tilt_growth": IR_BASELINE_TILT, "bowl": IR_BASELINE_BOWL},
-            "reference": {"form": "a + b cos(pi (nu - nu0) / span), no noise",
-                          "a": IR_REFERENCE[0], "b": IR_REFERENCE[1], "nu0_cm1": IR_REFERENCE[2],
-                          "span_cm1": IR_REFERENCE[3]},
-            "sigma_intensity": IR_SIGMA_INTENSITY,
+            "light": {"form": "a + b cos(pi (nu - nu0) / span): the single beam with nothing "
+                              "adsorbed, before noise",
+                      "a": IR_REFERENCE[0], "b": IR_REFERENCE[1], "nu0_cm1": IR_REFERENCE[2],
+                      "span_cm1": IR_REFERENCE[3]},
+            "noise": {
+                "intensity": "light x 10^(-absorbance) x (1 + delta_t + gamma_t u) + detector noise, "
+                             f"then rounded to {IR_DECIMALS} decimals",
+                "detector": {"what": "white per resolution element, smoothed on the sampled grid by a "
+                                     "Gaussian instrument line shape of FWHM resolution_cm1, scaled to "
+                                     "sigma_intensity per point; independent between frames",
+                             "resolution_cm1": IR_RESOLUTION_CM1,
+                             "sigma_intensity": IR_SIGMA_INTENSITY},
+                "throughput_wander": {"what": "delta_t (offset) and gamma_t (tilt, per unit u), each a "
+                                              "stationary AR(1) series over frames; smooth along the "
+                                              "axis, correlated in time. Every frame's values are in "
+                                              "truth/ir-frames/<dataset_id>.csv",
+                                      "offset_sd": IR_WANDER_OFFSET_SD, "tilt_sd": IR_WANDER_TILT_SD,
+                                      "frame_to_frame_correlation": IR_WANDER_RHO},
+                "reference": {"what": "the light plus the detector noise of reference_scans co-added "
+                                      "frames (sigma_intensity / sqrt(reference_scans)), rounded like "
+                                      "the frames; one reference for both runs",
+                              "reference_scans": IR_REFERENCE_SCANS},
+            },
             "printed_decimals": IR_DECIMALS,
             "noise_seed": IR_NOISE_SEED,
             "reference_calibration": reference_record["calibration_id"],
@@ -545,19 +733,21 @@ def build() -> dict[Path, str | SpectralArrays]:
     for temperature in TEMPERATURES_K:
         log10k = log10_constants(temperature)
         truth["per_temperature"][f"{temperature:.0f}"] = {
-            "log10_constants": dict(zip(CONSTANTS, map(float, np.round(log10k, 6)))),
-            "log10_K1": float(round(log10k[0] - log10k[1], 6)),
+            "log10_constants": dict(zip(CONSTANTS, map(q12, log10k))),
+            "log10_K1": q12(log10k[0] - log10k[1]),
         }
         for label, seed, bit_period in RUNS:
             dataset_id = f"synth-coox-{temperature:.0f}k-{label}"
             n_grid = int(round((2 ** REGISTER - 1) * bit_period / DT))
             proto = protocol(temperature, seed, bit_period, n_grid)
-            y = waveform.synthesize(mech, proto["parameters"], proto["base_conditions"], DT)
+            # The forcing is rounded BEFORE it is integrated, so the file's CO and O2 are
+            # exactly what drove the model.
+            y = q12(waveform.synthesize(mech, proto["parameters"], proto["base_conditions"], DT))
             rate, certificate = production(10.0 ** log10k, y, DT, theta0, "CO2",
                                            with_certificate=True)
-            clean = 10.0 ** log10_scale * np.asarray(rate)
+            clean = q12(10.0 ** log10_scale * np.asarray(rate))
             certificate = float(certificate)
-            if not (np.isfinite(clean).all() and certificate < 1e-6):
+            if not (np.isfinite(clean).all() and certificate < NEWTON_THRESHOLD):
                 sys.exit(f"{dataset_id}: the integration did not converge "
                          f"(worst Newton residual {certificate:.2e})")
             conversion = float(np.max(clean / y[:, gas["CO"]]))
@@ -566,31 +756,31 @@ def build() -> dict[Path, str | SpectralArrays]:
                          f"{MAX_CONVERSION:.0%}; the gradientless reactor does not apply")
             observed = clean + rng.normal(scale=SIGMA_CO2, size=n_grid)
             theta, theta_certificate = _integrate(10.0 ** log10k, y, DT, theta0)
-            theta = np.asarray(theta)
+            theta = q12(np.asarray(theta))
             if not (theta.shape == (n_grid, len(mech.adsorbates))
-                    and float(theta_certificate) < 1e-6):
+                    and float(theta_certificate) < NEWTON_THRESHOLD):
                 sys.exit(f"{dataset_id}: the coverage trajectory did not converge")
 
             times = np.arange(n_grid) * DT
             lines = ["co_time_s,co_frac,o2_time_s,o2_frac,co2_time_s,co2_frac"]
             for i in range(n_grid):
                 t = f"{times[i]:.3f}"
-                lines.append(f"{t},{float(y[i, gas['CO']])!r},{t},{float(y[i, gas['O2']])!r},"
-                             f"{t},{float(observed[i])!r}")
+                lines.append(f"{t},{g12(y[i, gas['CO']])},{t},{g12(y[i, gas['O2']])},"
+                             f"{t},{g12(observed[i])}")
             csv_rel = Path("canonical") / f"{dataset_id}.csv"
             files[csv_rel] = "\n".join(lines) + "\n"
 
             truth["runs"][dataset_id] = {
                 "temperature_K": temperature, "lfsr_seed": seed, "bit_period_s": bit_period,
-                "newton_residual_max": certificate,
+                "newton_certificate_passed": True,
                 "peak_co_conversion": round(conversion, 5),
-                "co2_mol_frac_min": float(clean.min()), "co2_mol_frac_max": float(clean.max()),
+                "co2_mol_frac_min": q12(clean.min()), "co2_mol_frac_max": q12(clean.max()),
                 "signal_to_noise_peak": round(float(clean.max() / SIGMA_CO2), 1),
             }
             lines = ["time_s,co2_frac," + ",".join(truth["trajectories"]["columns"][2:])]
             for i in range(n_grid):
-                lines.append(f"{times[i]:.3f},{float(clean[i]):.10g},"
-                             + ",".join(f"{float(v):.10g}" for v in theta[i]))
+                lines.append(f"{times[i]:.3f},{g12(clean[i])},"
+                             + ",".join(g12(v) for v in theta[i]))
             files[Path("truth") / "trajectories" / f"{dataset_id}.csv"] = "\n".join(lines) + "\n"
 
             # -- raw counts: the same trajectory as a mass spectrometer would count it -----
@@ -602,7 +792,8 @@ def build() -> dict[Path, str | SpectralArrays]:
                  "o2": np.asarray(y[:, gas["O2"]], dtype=float),
                  "co2": clean, "ar": np.zeros(n_grid)}
             x["he"] = 1.0 - x["co"] - x["o2"] - x["co2"]
-            expected = ms_expected_rates(x, times)
+            # Rounded before the draws, like every other quantity computed from the integration.
+            expected = {k: q12(v) for k, v in ms_expected_rates(x, times).items()}
             ms_rng = np.random.default_rng([MS_NOISE_SEED, run_index])
             run_index += 1
             per_dwell = round(1.0 / MS_DWELL_S)
@@ -660,39 +851,60 @@ def build() -> dict[Path, str | SpectralArrays]:
                          "sensor_model=ms-relative-closure.",
             }, indent=2) + "\n"
 
-            # -- transient IR: the CO* coverage of the same trajectory as a band area --------
+            # -- transient IR: the CO* coverage of the same trajectory as three band areas ---
             if temperature == IR_TEMPERATURE_K:
                 ir_id = f"{dataset_id}-ir"
                 seed_ir = [IR_NOISE_SEED, len(truth["infrared"]["datasets"])]
-                frame_times, coverage, intensity = ir_frames(theta[:, 0], seed_ir)
                 assert mech.adsorbates[0] == "CO*", mech.adsorbates
+                frames = ir_frames(theta[:, 0], seed_ir)
                 arrays = SpectralArrays(
-                    ir_wavenumbers(), intensity, "single_beam_intensity", reference=ir_reference(),
+                    ir_wavenumbers(), frames["intensity"], "single_beam_intensity",
+                    reference=ir_reference(),
                     attrs={"quantisation_step": 10.0 ** -IR_DECIMALS,
                            "frame_period_s": IR_FRAME_PERIOD_S, "lead_in_frames": IR_LEAD_IN_FRAMES,
                            "synthetic": True})
                 ir_rel = Path("canonical") / f"{ir_id}.zarr.zip"
                 files[ir_rel] = arrays
                 truth["infrared"]["datasets"].append(ir_id)
-                lines = ["frame,time_s,theta_co,band_area_cm1"]
-                for k in range(len(frame_times)):
-                    lines.append(f"{k},{frame_times[k]:.3f},{float(coverage[k]):.10g},"
-                                 f"{float(IR_BAND_AREA_PER_MONOLAYER * coverage[k]):.10g}")
+                names = [band[0] for band in IR_BANDS]
+                lines = [",".join(["frame", "time_s", "theta_co"]
+                                  + [f"theta_{n}" for n in names] + [f"area_{n}_cm1" for n in names]
+                                  + ["centre_atop_terrace_cm1", "throughput_offset", "throughput_tilt"])]
+                for k in range(len(frames["times"])):
+                    lines.append(",".join(
+                        [str(k), f"{frames['times'][k]:.3f}", g12(frames["coverage"][k])]
+                        + [g12(frames["populations"][n][k]) for n in names]
+                        + [g12(frames["areas"][n][k]) for n in names]
+                        + [g12(frames["centres"]["atop_terrace"][k]),
+                           g12(frames["offset"][k]), g12(frames["tilt"][k])]))
                 files[Path("truth") / "ir-frames" / f"{ir_id}.csv"] = "\n".join(lines) + "\n"
                 ir_channels = channel_documents(
                     arrays,
                     uncertainty={"kind": "constant_sigma", "value": IR_SIGMA_INTENSITY,
-                                 "noise_model": {"family": "gaussian_homoscedastic",
-                                                 "notes": "Simulated: independent Gaussian noise of "
-                                                          "exactly this sigma was added to every "
-                                                          "intensity, which was then rounded to "
-                                                          "five decimals."}},
+                                 "noise_model": {
+                                     "family": "gaussian_homoscedastic",
+                                     "parameters": {"sigma": IR_SIGMA_INTENSITY,
+                                                    "resolution_cm1": IR_RESOLUTION_CM1,
+                                                    "throughput_offset_sd": IR_WANDER_OFFSET_SD,
+                                                    "throughput_tilt_sd": IR_WANDER_TILT_SD,
+                                                    "throughput_frame_correlation": IR_WANDER_RHO},
+                                     "notes": "Simulated. The sigma is the detector noise per point: "
+                                              "Gaussian, independent between frames, and correlated "
+                                              "between neighbouring wavenumbers by the instrument line "
+                                              "shape (resolution_cm1). On top of it, and NOT in this "
+                                              "sigma, each frame's intensity is multiplied by "
+                                              "(1 + offset + tilt x u), two AR(1) series correlated "
+                                              "from frame to frame. Rounded to five decimals."}},
                     notes="SYNTHETIC single-beam spectra, one per frame.")
                 ir_channels["reference_intensity"]["uncertainty"] = {
                     "kind": "none", "noise_model": {
-                        "family": "exact",
-                        "notes": "Simulated: the reference carries no noise, only the rounding "
-                                 "to five decimals."}}
+                        "family": "gaussian_homoscedastic",
+                        "parameters": {"sigma": q12(IR_SIGMA_INTENSITY / np.sqrt(IR_REFERENCE_SCANS)),
+                                       "resolution_cm1": IR_RESOLUTION_CM1},
+                        "notes": f"Simulated: the detector noise of {IR_REFERENCE_SCANS} co-added "
+                                 "frames, correlated along the axis like theirs, rounded to five "
+                                 "decimals. One draw, shared by every frame and by both runs, so "
+                                 "it enters every absorbance identically."}}
                 files[Path("manifests") / f"{ir_id}.json"] = json.dumps({
                     "schema_version": SCHEMA,
                     "dataset_id": ir_id,
@@ -703,7 +915,7 @@ def build() -> dict[Path, str | SpectralArrays]:
                     "autonomy_level": "A2",
                     "measurement_type": "ir_transient",
                     "sample_id": SAMPLE_ID,
-                    "instrument": {"model": "SIMULATED: transmission FTIR, one spectrum per second",
+                    "instrument": {"model": IR_INSTRUMENT_MODEL,
                                    "identifier": IR_INSTRUMENT, "site": "simulation"},
                     "channels": ir_channels,
                     "files": [{"__FILE__": ir_rel.as_posix(), "format": "zarr",
@@ -719,11 +931,16 @@ def build() -> dict[Path, str | SpectralArrays]:
                         ir_id, {"generator": "scripts/make_synthetic.py", "noise_seed": seed_ir}),
                     "notes": "SYNTHETIC, not a measurement, and the spectrometer is INVENTED. "
                              f"Transient IR of the run {dataset_id}: one single-beam spectrum per "
-                             "second in which one band of adsorbed CO has an integrated area "
-                             "proportional to the simulated CO* coverage, on a drifting baseline, "
-                             "with Gaussian noise. The band, the baseline, the reference spectrum "
-                             "and the noise are in truth/truth.json under infrared; the coverage "
-                             f"and band area of every frame are in truth/ir-frames/{ir_id}.csv. "
+                             "second holding three bands of adsorbed CO -- atop on terraces "
+                             "(strong, moving with coverage), atop on edge sites (a shoulder on its "
+                             "low side) and bridge-bonded (weak, well separated) -- whose areas are "
+                             "one extinction scale times each population's share of the simulated "
+                             "CO* coverage, on a drifting baseline, with detector noise correlated "
+                             "along the axis and a throughput wander correlated between frames. "
+                             "The bands, the populations, the baseline, the reference spectrum "
+                             "and the noise are in truth/truth.json under infrared; the coverage, "
+                             "populations, band areas, terrace-band centre and throughput wander "
+                             f"of every frame are in truth/ir-frames/{ir_id}.csv. "
                              f"The first {IR_LEAD_IN_FRAMES} frames precede t = 0, with a clean "
                              "surface; frame time is (frame - lead_in_frames) x frame_period_s, "
                              "both attributes of the container. There is no instrument export "
@@ -769,6 +986,7 @@ def build() -> dict[Path, str | SpectralArrays]:
         files[Path("calibrations") / f"{record['calibration_id']}.json"] = (
             json.dumps(record, indent=2) + "\n")
     files[Path("calibrations") / "synth-ir1-reference.csv"] = ir_reference_csv()
+    truth["generator_environment"] = environment()
     files[Path("truth") / "truth.json"] = json.dumps(truth, indent=2) + "\n"
     files[Path("truth") / "model-spec-co-ox-3step-lh.json"] = json.dumps(spec, indent=2) + "\n"
     files[Path("samples") / f"{SAMPLE_ID}.json"] = json.dumps({
@@ -790,14 +1008,97 @@ def build() -> dict[Path, str | SpectralArrays]:
     return files
 
 
+#: The directories this script writes, and the only files in them it does not write.
+GENERATED_DIRS = ("canonical", "calibrations", "manifests", "samples", "truth")
+NOT_GENERATED: frozenset[str] = frozenset()
+
+
+def orphans(files) -> list[str]:
+    """Files under a generated directory that this script does not write. A file left
+    behind by an older generator (a renamed dataset, a changed calibration id) would
+    otherwise sit beside the current ones, be validated, and look current."""
+    wanted = {rel.as_posix() for rel in files}
+    found = []
+    for top in GENERATED_DIRS:
+        for path in sorted((ROOT / top).rglob("*")):
+            rel = path.relative_to(ROOT).as_posix()
+            if path.is_file() and rel not in wanted and rel not in NOT_GENERATED:
+                found.append(rel)
+    return found
+
+
+def _same_number(a: str, b: str) -> bool:
+    """Equal text, or two floats within one unit in the DIGITS-th significant digit: the
+    most a different machine's last bits can move a value rounded to DIGITS digits."""
+    if a == b:
+        return True
+    try:
+        x, y = float(a), float(b)
+    except ValueError:
+        return False
+    scale = max(abs(x), abs(y))
+    if scale == 0.0:
+        return True
+    unit = 10.0 ** (np.floor(np.log10(scale)) - (DIGITS - 1))
+    return abs(x - y) <= 1.0001 * unit
+
+
+def _same_csv(old: str, new: str) -> bool:
+    a, b = old.splitlines(), new.splitlines()
+    if len(a) != len(b) or a[:1] != b[:1]:
+        return False
+    for la, lb in zip(a[1:], b[1:]):
+        fa, fb = la.split(","), lb.split(",")
+        if len(fa) != len(fb) or not all(_same_number(x, y) for x, y in zip(fa, fb)):
+            return False
+    return True
+
+
+def _same_json(a, b) -> bool:
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_same_json(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_same_json(x, y) for x, y in zip(a, b))
+    if isinstance(a, float) and isinstance(b, float):
+        return _same_number(repr(a), repr(b))
+    return type(a) is type(b) and a == b
+
+
+def same_text(rel: Path, old: str, new: str) -> tuple[bool, str]:
+    """(current?, how). Exact text is current. Otherwise a CSV or JSON file is current
+    when it differs only in numbers, each within one unit in the last written digit;
+    truth.json's `generator_environment` is reported and never compared, because it
+    names the versions that wrote the committed files, not what they contain."""
+    if old == new:
+        return True, "exact"
+    if rel.suffix == ".csv":
+        return _same_csv(old, new), "last digit"
+    if rel.suffix == ".json":
+        try:
+            a, b = json.loads(old), json.loads(new)
+        except json.JSONDecodeError:
+            return False, ""
+        note = ""
+        if rel.as_posix() == "truth/truth.json":
+            ea, eb = a.pop("generator_environment", None), b.pop("generator_environment", None)
+            if ea != eb:
+                note = f"written under {ea}, checked under {eb}"
+        return _same_json(a, b), note or "last digit"
+    return False, ""
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true",
-                    help="write nothing; exit 1 if a committed file differs from what would be written")
+                    help="write nothing; exit 1 if a committed file differs from what would be "
+                         "written (numbers to one unit in the twelfth significant digit), or if "
+                         "a generated directory holds a file this script does not write")
     args = ap.parse_args()
     files = build()
-    # The manifests cite the data files' bytes, so the data files are settled first.
-    stale = []
+    # The manifests cite the data files' bytes, so the data files are settled first. Under
+    # --check a manifest is computed from the COMMITTED data file, so a data file that is
+    # current to the last digit but not byte-identical still checks its own manifest.
+    stale, notes = [], []
     for rel, text in sorted(files.items(), key=lambda kv: kv[0].parts[0] == "manifests"):
         path = ROOT / rel
         if isinstance(text, SpectralArrays):
@@ -817,18 +1118,33 @@ def main() -> None:
                                  "media_type": "text/csv", **entry}]
             text = json.dumps(doc, indent=2) + "\n"
         if args.check:
-            if not path.exists() or path.read_text() != text:
+            if not path.exists():
                 stale.append(rel.as_posix())
+                continue
+            current, how = same_text(rel, path.read_text(), text)
+            if not current:
+                stale.append(rel.as_posix())
+            elif how != "exact":
+                notes.append(f"{rel.as_posix()}: {how}")
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8", newline="\n")
+    extra = orphans(files)
+    for note in notes:
+        print(f"note: {note}", file=sys.stderr)
     if args.check:
-        if stale:
-            sys.exit("generated files are out of date; run scripts/make_synthetic.py:\n  "
-                     + "\n  ".join(stale))
-        print(f"{len(files)} generated files are current")
+        problems = ([f"out of date: {s}" for s in stale]
+                    + [f"not written by this script: {o}" for o in extra])
+        if problems:
+            sys.exit("generated files are out of date; run scripts/make_synthetic.py "
+                     "(and delete any file it does not write):\n  " + "\n  ".join(problems))
+        print(f"{len(files)} generated files are current; no other files in "
+              + ", ".join(f"{d}/" for d in GENERATED_DIRS))
     else:
         print(f"wrote {len(files)} files")
+        if extra:
+            sys.exit("these files sit in generated directories and this script does not write "
+                     "them; delete them or have the script write them:\n  " + "\n  ".join(extra))
 
 
 if __name__ == "__main__":

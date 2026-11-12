@@ -1,8 +1,8 @@
 {
-  "calibration_id": "cal-synth-ir1-reference-2026-11-11-5dc35d",
+  "calibration_id": "cal-synth-ir1-reference-2026-11-11-245a09",
   "schema_version": "0.9.0",
   "instrument": {
-    "model": "SIMULATED: transmission FTIR, one spectrum per second",
+    "model": "SIMULATED: rapid-scan FTIR, 4 cm-1 resolution, one spectrum per second",
     "identifier": "SYNTH-IR-1",
     "site": "simulation"
   },
@@ -19,7 +19,7 @@
         }
       },
       "determined_from": [],
-      "notes": "INVENTED. The reference single-beam spectrum of the simulated spectrometer: a smooth curve, the same for both runs, with no noise."
+      "notes": "INVENTED. The reference single-beam spectrum of the simulated spectrometer, the same for both runs: a smooth curve plus the detector noise of 16 co-added frames, printed to five decimals."
     }
   ],
   "access_status": "public",
@@ -28,7 +28,7 @@
   "extensions": {
     "reference_file": {
       "path": "calibrations/synth-ir1-reference.csv",
-      "sha256": "e543543a53a0151291aed2e98a10ff984cae0f55b6b09d1f4dbdfa379cf3d94c",
+      "sha256": "dc563eff85f2d2d16cacfdee2df681ed5b6680f9d7070e4cf07be505e07cdf56",
       "layout": "header wavenumber_cm-1,single_beam_intensity; both printed to five decimals"
     }
   }

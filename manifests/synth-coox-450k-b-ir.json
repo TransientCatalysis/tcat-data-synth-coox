@@ -9,7 +9,7 @@
   "measurement_type": "ir_transient",
   "sample_id": "SYNTH-LH3",
   "instrument": {
-    "model": "SIMULATED: transmission FTIR, one spectrum per second",
+    "model": "SIMULATED: rapid-scan FTIR, 4 cm-1 resolution, one spectrum per second",
     "identifier": "SYNTH-IR-1",
     "site": "simulation"
   },
@@ -19,13 +19,20 @@
       "quantity": "single_beam_intensity",
       "uncertainty": {
         "kind": "constant_sigma",
-        "value": 0.0002,
+        "value": 0.00035,
         "noise_model": {
           "family": "gaussian_homoscedastic",
-          "notes": "Simulated: independent Gaussian noise of exactly this sigma was added to every intensity, which was then rounded to five decimals."
+          "parameters": {
+            "sigma": 0.00035,
+            "resolution_cm1": 4.0,
+            "throughput_offset_sd": 0.001,
+            "throughput_tilt_sd": 0.0005,
+            "throughput_frame_correlation": 0.9
+          },
+          "notes": "Simulated. The sigma is the detector noise per point: Gaussian, independent between frames, and correlated between neighbouring wavenumbers by the instrument line shape (resolution_cm1). On top of it, and NOT in this sigma, each frame's intensity is multiplied by (1 + offset + tilt x u), two AR(1) series correlated from frame to frame. Rounded to five decimals."
         }
       },
-      "notes": "SYNTHETIC single-beam spectra, one per frame. 2-D array [frame, wavenumber_cm-1], shape [276, 121]."
+      "notes": "SYNTHETIC single-beam spectra, one per frame. 2-D array [frame, wavenumber_cm-1], shape [276, 201]."
     },
     "wavenumber_cm-1": {
       "units": "cm-1",
@@ -55,8 +62,12 @@
       "uncertainty": {
         "kind": "none",
         "noise_model": {
-          "family": "exact",
-          "notes": "Simulated: the reference carries no noise, only the rounding to five decimals."
+          "family": "gaussian_homoscedastic",
+          "parameters": {
+            "sigma": 8.75e-05,
+            "resolution_cm1": 4.0
+          },
+          "notes": "Simulated: the detector noise of 16 co-added frames, correlated along the axis like theirs, rounded to five decimals. One draw, shared by every frame and by both runs, so it enters every absorbance identically."
         }
       },
       "notes": "The export's column 1: the reference (background) single-beam spectrum, kept as exported. Ratioing against it is a sensor model applied by tcat-calibrate-ir, citing an ir_reference calibration."
@@ -64,14 +75,14 @@
   },
   "files": [
     {
-      "sha256": "6a357f67d0eb0accb3d9dbeb5d6abf2985cb6ac6dc4b27dc8b1bea72d2468029",
-      "size_bytes": 100669,
+      "sha256": "7a30b3fe1d44bc6565a61eb9cdd34c93f0359d7b58996f2bcffce5ca117d84d4",
+      "size_bytes": 167076,
       "format": "zarr",
       "path": "canonical/synth-coox-450k-b-ir.zarr.zip",
       "media_type": "application/zip",
       "shape": [
         276,
-        121
+        201
       ]
     }
   ],
@@ -102,7 +113,10 @@
       "feed_mol_frac": {
         "O2": 0.1
       },
-      "catalyst_mass_g": 0.005
+      "catalyst_mass_g": 0.005,
+      "bed": {
+        "site_density_umol_per_g": 4.0
+      }
     },
     "time_base": {
       "dt_s": 0.05,
@@ -121,7 +135,7 @@
   "access_status": "public",
   "license": "CC-BY-4.0",
   "provenance": "raw-synth-coox-450k-b-ir-2026-11-11-de6de9",
-  "notes": "SYNTHETIC, not a measurement, and the spectrometer is INVENTED. Transient IR of the run synth-coox-450k-b: one single-beam spectrum per second in which one band of adsorbed CO has an integrated area proportional to the simulated CO* coverage, on a drifting baseline, with Gaussian noise. The band, the baseline, the reference spectrum and the noise are in truth/truth.json under infrared; the coverage and band area of every frame are in truth/ir-frames/synth-coox-450k-b-ir.csv. The first 24 frames precede t = 0, with a clean surface; frame time is (frame - lead_in_frames) x frame_period_s, both attributes of the container. There is no instrument export behind the container: it is written directly in the layout tcat-spectra reads. Ingest it with tcat-ingest --converter ir-spectra.",
+  "notes": "SYNTHETIC, not a measurement, and the spectrometer is INVENTED. Transient IR of the run synth-coox-450k-b: one single-beam spectrum per second holding three bands of adsorbed CO -- atop on terraces (strong, moving with coverage), atop on edge sites (a shoulder on its low side) and bridge-bonded (weak, well separated) -- whose areas are one extinction scale times each population's share of the simulated CO* coverage, on a drifting baseline, with detector noise correlated along the axis and a throughput wander correlated between frames. The bands, the populations, the baseline, the reference spectrum and the noise are in truth/truth.json under infrared; the coverage, populations, band areas, terrace-band centre and throughput wander of every frame are in truth/ir-frames/synth-coox-450k-b-ir.csv. The first 24 frames precede t = 0, with a clean surface; frame time is (frame - lead_in_frames) x frame_period_s, both attributes of the container. There is no instrument export behind the container: it is written directly in the layout tcat-spectra reads. Ingest it with tcat-ingest --converter ir-spectra.",
   "extensions": {
     "ir": {
       "frame_period_s": 1.0,
