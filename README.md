@@ -251,9 +251,22 @@ as a threshold and a verdict, and the versions of Python, numpy, jax and the tca
 that wrote the committed files (`generator_environment`); `--check` reports a different
 environment and does not fail on it. CI runs `--check` on every push.
 
-## Licence and citation
+## License and citation
 
-CC-BY-4.0. Cite this repository through `CITATION.cff`, and the paper above for the model.
+Copyright (c) 2026 A. J. Medford and the TransientCatalysis collaboration
+
+The data in this repository is licensed under the Creative Commons Attribution 4.0
+International license (SPDX `CC-BY-4.0`). `LICENSE` holds the full legal code; the
+human-readable deed is at https://creativecommons.org/licenses/by/4.0/. Cite this
+repository through `CITATION.cff`, and the paper above for the model.
+
+**Why this default.** The project DMSP sets CC-BY-4.0 as the default for public datasets,
+with CC0-1.0 where unrestricted reuse is preferred and permitted. Every dataset also carries
+its own `license` field, which is what actually governs it -- `LICENSE` is the
+repository-level default.
+
+**On release.** Data is released no later than publication of the paper it supports. Until
+then a dataset's `access_status` says so. Every dataset here is synthetic and `public`.
 
 | Role | Who |
 |---|---|
